@@ -19,6 +19,12 @@ test('init seeds categories and accounts once', async () => {
   assert.equal((await store.accounts()).length, 2);
 });
 
+test('categories and accounts keep the planned order, whatever order storage returns', async () => {
+  const store = await fresh();
+  assert.deepEqual((await store.categories()).map((c) => c.id).slice(0, 3), ['groceries', 'dining', 'transport']);
+  assert.deepEqual((await store.accounts()).map((a) => a.id), ['checking', 'cash']);
+});
+
 test('an expense is stored negative, an income positive', async () => {
   const store = await fresh();
   const e = await store.addTransaction({ ...expense, description: '  קפה  ' });

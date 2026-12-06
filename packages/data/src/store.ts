@@ -73,6 +73,12 @@ export const DEFAULT_ACCOUNTS = [
   { id: 'cash', nameKey: 'acc.cash', type: 'cash' as const },
 ];
 
+/** Built-in rows keep their planned order; user-created rows follow, by name. */
+function byDefaultOrder<T extends { id: string; name?: string }>(defaults: readonly { id: string }[]) {
+  const pos = new Map(defaults.map((d, i) => [d.id, i]));
+  return (a: T, b: T) => (pos.get(a.id) ?? 1e6) - (pos.get(b.id) ?? 1e6) || (a.name ?? '').localeCompare(b.name ?? '');
+}
+
 export function createStore(backend: Backend, baseCurrency = 'ILS') {
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
@@ -101,8 +107,8 @@ export function createStore(backend: Backend, baseCurrency = 'ILS') {
       }
     },
 
-    categories: () => backend.all<CategoryRow>('categories').then((r) => r.filter((c) => !c.deletedAt)),
-    accounts: () => backend.all<AccountRow>('accounts').then((r) => r.filter((a) => !a.deletedAt)),
+    categories: () => backend.all<CategoryRow>('categories').then((r) => r.filter((c) => !c.deletedAt).sort(byDefaultOrder(DEFAULT_CATEGORIES))),
+    accounts: () => backend.all<AccountRow>('accounts').then((r) => r.filter((a) => !a.deletedAt).sort(byDefaultOrder(DEFAULT_ACCOUNTS))),
 
     /** Live transactions, newest first. */
     async transactions(): Promise<TransactionRow[]> {
@@ -152,7 +158,8 @@ export function memoryBackend(): Backend {
   const tables = new Map<TableName, Map<string, unknown>>();
   const table = (t: TableName) => { if (!tables.has(t)) tables.set(t, new Map()); return tables.get(t)!; };
   return {
-    async all<T>(t: TableName) { return [...table(t).values()].map((r) => structuredClone(r)) as T[]; },
+    // Sorted by id, as IndexedDB returns them, so tests see the same order the browser does.
+    async all<T>(t: TableName) { return [...table(t).entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, r]) => structuredClone(r)) as T[]; },
     async put<T>(t: TableName, rows: T[]) { for (const r of rows) table(t).set((r as { id: string }).id, structuredClone(r)); },
   };
 }
