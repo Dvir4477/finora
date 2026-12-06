@@ -1,6 +1,6 @@
 # TEST_REPORT
 
-Generated from a real run on 2026-12-06 (Node v22.23.5). Not edited by hand.
+Generated from real runs on 2026-12-06 (v0.2.0) (Node v22.23.5). Not edited by hand.
 
 ## Calculation engine — `npm test -w @finora/engine`
 
@@ -56,20 +56,36 @@ Property tests generate 2,000 random cases each (500 for loans, 300 rules × 3 w
 exit code 0
 ```
 
-## App smoke test — `npm run smoke -w @finora/web`
-
-Renders the app shell to HTML in Hebrew and English, dark and light, and checks the numbers on screen against the engine.
+## Data store — `npm test -w @finora/data`
 
 ```
-ok  he dark  (5,907 chars of HTML)
-ok  he light  (5,907 chars of HTML)
-ok  en dark  (5,975 chars of HTML)
-ok  en light  (5,975 chars of HTML)
+ok 1 - init seeds categories and accounts once
+ok 2 - an expense is stored negative, an income positive
+ok 3 - validation rejects bad input with the field name
+ok 4 - list is newest first; delete hides; restore brings back (undo)
+ok 5 - subscribers hear every change
+ok 6 - stored rows feed the engine directly and give the right month totals
+# tests 6
+# pass 6
+# fail 0
+```
+
+## App smoke test — `npm run smoke -w @finora/web`
+
+Renders the app to HTML in Hebrew and English, dark and light: demo dashboard on an empty store, real dashboard and transactions screen on a store with transactions, empty states, and a planned screen.
+
+```
+ok  he dark
+ok  he light
+ok  en dark
+ok  en light
 smoke: all renders passed
 ```
 
+## Also run in CI on every push
+
+Type check of all packages and the Vite production build (GitHub Actions, see the Actions tab).
+
 ## Not run yet
 
-- Vite build, Tailwind, PWA service worker: packages could not be installed in the build environment. Run `npm install && npm run build` locally.
-- Type check of apps/web (needs @types/react).
 - Playwright end-to-end, axe-core accessibility, offline tests: Phase 1.

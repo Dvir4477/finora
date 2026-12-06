@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSettings } from './settings.tsx';
 import { Dashboard } from '../features/dashboard/Dashboard.tsx';
+import { Transactions } from '../features/transactions/Transactions.tsx';
 
 /** Navigation: 20 spec items in 6 groups. `phase` marks screens not built yet. */
 export const NAV = [
@@ -12,13 +13,33 @@ export const NAV = [
   { group: 'nav.group.settings', items: [{ id: 'importExport', phase: 1 }, { id: 'settings', phase: 1 }] },
 ] as const;
 
-type ScreenId = (typeof NAV)[number]['items'][number]['id'];
-const BUILT: ReadonlySet<ScreenId> = new Set(['dashboard']);
+export type ScreenId = (typeof NAV)[number]['items'][number]['id'];
+const ALL = NAV.flatMap((g) => g.items);
+const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
+  dashboard: () => <Dashboard />,
+  transactions: () => <Transactions />,
+};
 
-export function App() {
+/** Screen from the address (#/transactions), so refresh and the back button work. */
+function screenFromHash(): ScreenId {
+  if (typeof location === 'undefined') return 'dashboard';
+  const id = location.hash.replace(/^#\/?/, '');
+  return (ALL.find((i) => i.id === id)?.id ?? 'dashboard') as ScreenId;
+}
+
+export function App({ initialScreen }: { initialScreen?: ScreenId }) {
   const { t, lang, setLang, theme, setTheme, privacy, setPrivacy } = useSettings();
-  const [screen, setScreen] = useState<ScreenId>('dashboard');
-  const phase = NAV.flatMap((g) => g.items).find((i) => i.id === screen)?.phase ?? 1;
+  const [screen, setScreen] = useState<ScreenId>(() => initialScreen ?? screenFromHash());
+
+  useEffect(() => {
+    const onHash = () => { setScreen(screenFromHash()); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const phase = ALL.find((i) => i.id === screen)?.phase ?? 1;
+  const render = SCREENS[screen];
+  const title = screen === 'dashboard' ? t('top.greeting') : t(`nav.${screen}`);
 
   return (
     <div className="flex min-h-screen flex-wrap bg-bg text-fg">
@@ -32,21 +53,20 @@ export function App() {
             <div key={g.group} className="flex flex-col gap-0.5">
               <p className="px-2.5 pb-1 text-[11px] font-semibold text-muted">{t(g.group)}</p>
               {g.items.map((it) => (
-                <button key={it.id} type="button" onClick={() => setScreen(it.id)} aria-current={screen === it.id ? 'page' : undefined}
-                  className={`rounded-lg px-2.5 py-2 text-start text-sm ${screen === it.id ? 'bg-track font-semibold' : 'text-muted hover:text-fg'}`}>
+                <a key={it.id} href={`#/${it.id}`} aria-current={screen === it.id ? 'page' : undefined}
+                  className={`rounded-lg px-2.5 py-2 text-sm no-underline ${screen === it.id ? 'bg-track font-semibold' : 'text-muted hover:text-fg'}`}>
                   {t(`nav.${it.id}`)}
-                </button>
+                </a>
               ))}
             </div>
           ))}
         </nav>
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-12 md:pt-7">
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-7">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">{t('top.greeting')}</h1>
-            <span className="mt-1 inline-block rounded-full border border-dashed border-warn px-2 py-0.5 text-[11px] font-semibold text-warn">{t('top.demo')}</span>
+            <h1 className="text-2xl font-bold">{title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <IconButton label={t('top.privacy')} pressed={privacy} onClick={() => setPrivacy(!privacy)}>
@@ -57,18 +77,42 @@ export function App() {
             <IconButton label={t('top.theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
             </IconButton>
-            <button type="button" className="h-11 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent">+ {t('top.add')}</button>
+            <a href="#/transactions" className="hidden h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent no-underline md:flex">+ {t('top.add')}</a>
           </div>
         </header>
 
-        {BUILT.has(screen) ? <Dashboard /> : (
+        {render ? render() : (
           <section className="card p-8" role="status">
             <h2 className="text-lg font-semibold">{t('planned.title')}</h2>
             <p className="mt-1 text-sm text-muted">{t('planned.body', { phase })}</p>
           </section>
         )}
       </main>
+
+      <MobileNav screen={screen} />
     </div>
+  );
+}
+
+function MobileNav({ screen }: { screen: ScreenId }) {
+  const { t } = useSettings();
+  const items: { id: ScreenId; label: string; main?: boolean }[] = [
+    { id: 'dashboard', label: t('nav.dashboard') },
+    { id: 'transactions', label: t('nav.transactions') },
+    { id: 'transactions', label: t('mnav.add'), main: true },
+    { id: 'budget', label: t('nav.budget') },
+    { id: 'settings', label: t('mnav.more') },
+  ];
+  return (
+    <nav aria-label={t('mnav.label')} className="fixed inset-x-0 bottom-0 z-10 flex h-[72px] items-center justify-around border-t border-line bg-side px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+      {items.map((it, i) => (
+        <a key={i} href={`#/${it.id}`} aria-current={!it.main && screen === it.id ? 'page' : undefined}
+          className={`flex h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[11px] no-underline ${it.main ? 'bg-accent font-semibold text-on-accent' : screen === it.id ? 'font-semibold text-fg' : 'text-muted'}`}>
+          {it.main && <span className="text-xl leading-none" aria-hidden="true">+</span>}
+          {it.label}
+        </a>
+      ))}
+    </nav>
   );
 }
 

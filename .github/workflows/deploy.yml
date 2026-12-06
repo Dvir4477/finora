@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Engine tests
+      - name: Engine and data tests
         run: npm test
       - name: Render smoke test (Hebrew and English)
         run: npm run smoke -w @finora/web
