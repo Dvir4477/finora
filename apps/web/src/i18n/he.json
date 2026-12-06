@@ -95,5 +95,7 @@
   "dash.balanceLater": "הסכום הפנוי עד המשכורת יופיע אחרי שנגדיר חשבונות ויתרות. זה השלב הבא.",
   "mnav.more": "עוד",
   "mnav.add": "הוספה",
-  "mnav.label": "ניווט מהיר"
+  "mnav.label": "ניווט מהיר",
+  "pwa.updateReady": "יש גרסה חדשה של FINORA.",
+  "pwa.update": "עדכון"
 }

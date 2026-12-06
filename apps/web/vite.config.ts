@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt', // never swap the app under the user mid-entry
+        injectRegister: false, // registered in main.tsx, which shows the Update banner
         scope: base,
         manifest: {
           name: 'FINORA', short_name: 'FINORA', lang: 'he', dir: 'rtl',

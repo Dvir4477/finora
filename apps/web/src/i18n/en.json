@@ -93,5 +93,7 @@
   "dash.balanceLater": "Free-to-spend until payday appears once accounts and balances are set up. That is the next step.",
   "mnav.more": "More",
   "mnav.add": "Add",
-  "mnav.label": "Quick navigation"
+  "mnav.label": "Quick navigation",
+  "pwa.updateReady": "A new version of FINORA is ready.",
+  "pwa.update": "Update"
 }

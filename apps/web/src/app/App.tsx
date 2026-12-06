@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useSettings } from './settings.tsx';
 import { Dashboard } from '../features/dashboard/Dashboard.tsx';
 import { Transactions } from '../features/transactions/Transactions.tsx';
+import { UpdateBanner } from './UpdateBanner.tsx';
 
 export type ScreenId =
   | 'dashboard' | 'transactions' | 'budget' | 'recurring' | 'accounts' | 'cards'
@@ -96,6 +97,7 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
       </main>
 
       <MobileNav screen={screen} />
+      <UpdateBanner />
     </div>
   );
 }

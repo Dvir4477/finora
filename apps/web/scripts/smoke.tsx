@@ -64,7 +64,14 @@ for (const lang of ['he', 'en'] as const) {
 
     // A planned screen says so
     assert.match(render(lang, theme, full, 'loans'), lang === 'he' ? /המסך הזה בתכנון/ : /This screen is planned/);
+    // Update banner appears only after the service worker reports a new version
+    assert.doesNotMatch(render(lang, theme, full, 'dashboard'), lang === 'he' ? /יש גרסה חדשה/ : /A new version/);
     console.log(`ok  ${lang} ${theme}`);
   }
 }
+const { setUpdateReady } = await import('../src/lib/pwa.ts');
+setUpdateReady(() => {});
+assert.match(render('he', 'dark', full, 'dashboard'), /יש גרסה חדשה של FINORA/);
+assert.match(render('en', 'light', full, 'dashboard'), /A new version of FINORA is ready/);
+console.log('ok  update banner');
 console.log('smoke: all renders passed');
