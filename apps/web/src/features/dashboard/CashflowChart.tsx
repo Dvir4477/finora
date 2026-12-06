@@ -35,8 +35,8 @@ export function CashflowChart({ series }: { series: MonthPoint[] }) {
   const longFmt = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }), [locale]);
   const compact = useMemo(() => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }), [locale]);
   const label = (m: number, long = false) => (long ? longFmt : monthFmt).format(new Date(`${addMonths(first, m)}T12:00:00Z`));
-  const max = Math.max(1, ...series.flatMap((p) => [p.incomeMinor, p.expenseMinor])) * 1.08;
-  const ticks = [1, 0.5].map((f) => Math.round((max * f) / 100));
+  const max = niceCeil(Math.max(1, ...series.flatMap((p) => [p.incomeMinor, p.expenseMinor])) * 1.05);
+  const ticks = [1, 0.5].map((f) => (max * f) / 100);
   const focus = active === null ? null : series[active];
 
   return (
@@ -96,6 +96,12 @@ export function CashflowChart({ series }: { series: MonthPoint[] }) {
       </div>
     </section>
   );
+}
+
+/** Round up to 1, 2, 2.5 or 5 × 10^k, so axis labels are round numbers. */
+function niceCeil(v: number) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  return ([1, 2, 2.5, 5, 10].find((m) => m * p >= v) ?? 10) * p;
 }
 
 function Legend({ swatch, text }: { swatch: string; text: string }) {
