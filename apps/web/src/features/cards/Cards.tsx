@@ -54,7 +54,7 @@ function CardItem({ card }: { card: CardRow }) {
   }
 
   return (
-    <li className="card flex flex-col gap-3 p-5">
+    <li className="card card-hover rise flex flex-col gap-3 p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-semibold">{name}</p>
@@ -72,7 +72,7 @@ function CardItem({ card }: { card: CardRow }) {
           <span className="num">{money(futureMinor)} / {money(card.limitMinor)}</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t('cards.used')}>
-          <div className={`h-2 rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+          <div className={`fill h-2 rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
         </div>
       </div>
       {confirm ? (
@@ -114,7 +114,7 @@ function AddCard() {
   }
 
   return (
-    <section className="card p-5" aria-labelledby="add-card">
+    <section className="card rise p-5" aria-labelledby="add-card">
       <h2 id="add-card" className="mb-4 text-lg font-semibold">{t('cards.addTitle')}</h2>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" noValidate>
         <Field label={t('cards.name')} id="card-name">

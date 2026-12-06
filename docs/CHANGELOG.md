@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.5.0 — 2026-12-06 (design and motion)
+- Logo, one stroke icon set across sidebar, mobile bar and buttons; animated active marker in the sidebar.
+- Dashboard: income vs. expenses chart (12 months + forecast from known charges) with growing bars and a keyboard-accessible tooltip; KPIs with change vs. last month and self-drawing sparklines; savings-rate bar; "coming up" list; budget snapshot; month progress.
+- Numbers count up to their value; cards rise in one after another; screen fade on navigation; cards lift on hover; buttons press in; skeleton while data loads; toast and confirmation pop; a new transaction flashes in the list.
+- All motion is CSS or requestAnimationFrame, ≤ 0.9 s, and off when the system asks for reduced motion. No animation library added.
+
 ## 0.4.0 — 2026-12-06 (Phase 1 core complete)
 - Credit cards (no card numbers; optional last 4 digits): billing day, charged-from account, limit use, next charge.
 - Card purchases are charged to the bank on the next billing day; installments (2–36) create one charge per month, counted once; deleting one installment deletes the plan, undo restores it.

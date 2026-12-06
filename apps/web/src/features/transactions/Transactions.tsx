@@ -2,7 +2,8 @@
  * Transactions screen: quick add (target: a regular expense in about 5 seconds),
  * search, type filter, list grouped by day, delete with undo.
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Icon } from '../../ui/Icon.tsx';
 import { toMinor, type ISODate } from '@finora/engine';
 import { todayLocal } from '../../lib/today.ts';
 import { ValidationError } from '@finora/data';
@@ -36,6 +37,7 @@ function QuickAdd() {
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [savedAt, setSavedAt] = useState(0);
   const amountRef = useRef<HTMLInputElement>(null);
 
   const options = categories.filter((c) => c.kind === kind);
@@ -67,6 +69,7 @@ function QuickAdd() {
       setDescription('');
       setInstallments('1');
       setSaved(true);
+      setSavedAt(Date.now());
       amountRef.current?.focus();
     } catch (err) {
       setError(err instanceof ValidationError ? t(`err.${err.field === 'type' ? 'save' : err.field}`) : t('err.save'));
@@ -77,7 +80,7 @@ function QuickAdd() {
     `h-11 flex-1 rounded-[9px] text-sm font-semibold ${kind === k ? 'bg-card text-fg shadow-sm' : 'text-muted'}`;
 
   return (
-    <section className="card p-5 md:p-6" aria-labelledby="qa-title">
+    <section className="card rise p-5 md:p-6" aria-labelledby="qa-title">
       <h2 id="qa-title" className="mb-4 text-lg font-semibold">{t('tx.addTitle')}</h2>
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]" noValidate>
         <div role="radiogroup" aria-label={t('tx.type')} className="flex gap-1 rounded-xl bg-track p-1 md:col-span-3 md:max-w-xs">
@@ -123,7 +126,10 @@ function QuickAdd() {
 
         <div className="flex flex-wrap items-center gap-3 md:col-span-3">
           <button type="submit" className="h-11 rounded-[10px] bg-accent px-6 text-sm font-semibold text-on-accent">{t('tx.save')}</button>
-          <p role="status" aria-live="polite" className={`text-sm ${error ? 'text-neg' : 'text-pos'}`}>{error ?? (saved ? t('tx.saved') : '')}</p>
+          <p role="status" aria-live="polite" className={`flex items-center gap-1.5 text-sm ${error ? 'text-neg' : 'text-pos'}`}>
+            {saved && !error && <span key={savedAt} className="pop grid size-5 place-items-center rounded-full bg-pos text-bg"><Icon name="check" size={13} strokeWidth={3} /></span>}
+            {error ?? (saved ? t('tx.saved') : '')}
+          </p>
         </div>
       </form>
     </section>
@@ -179,7 +185,7 @@ function TransactionList() {
   }, [undo]);
 
   return (
-    <section className="card p-5 md:p-6" aria-labelledby="list-title">
+    <section className="card rise p-5 md:p-6" style={{ '--i': 1 } as CSSProperties} aria-labelledby="list-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="list-title" className="text-lg font-semibold">{t('tx.title')}</h2>
@@ -205,8 +211,8 @@ function TransactionList() {
         <p className="py-6 text-center text-sm text-muted">{t('tx.noResults')}</p>
       ) : (
         <div className="flex flex-col gap-5">
-          {groups.map((g) => (
-            <div key={g.date}>
+          {groups.map((g, gi) => (
+            <div key={g.date} className={gi < 8 ? 'rise' : ''} style={{ '--i': gi + 2 } as CSSProperties}>
               <h3 className="mb-1 text-xs font-semibold text-muted">{dayLabel(g.date)}</h3>
               <ul className="divide-y divide-line">
                 {g.items.map((tx) => {
@@ -215,7 +221,7 @@ function TransactionList() {
                   const name = adj ? t('tx.adjustment') : tx.description || rowName(cat, t);
                   const income = tx.amountMinor > 0;
                   return (
-                    <li key={tx.id} className="flex items-center gap-3 py-2.5">
+                    <li key={tx.id} className={`-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-track/50 ${Date.now() - Date.parse(tx.createdAt) < 2500 ? 'flash' : ''}`}>
                       <span className={`size-2.5 shrink-0 rounded-full ${adj ? 'border border-muted' : ''}`} style={{ background: adj ? 'transparent' : cat?.color }} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{name}</p>
@@ -230,7 +236,7 @@ function TransactionList() {
                       <p className={`num text-sm font-semibold ${adj || tx.status === 'planned' ? 'text-muted' : income ? 'text-pos' : ''}`}>{income ? '+' : '−'}{money(Math.abs(tx.amountMinor), tx.currency)}</p>
                       <button type="button" onClick={() => remove(tx.id)} aria-label={t('tx.delete', { name })}
                         className="grid size-11 place-items-center rounded-lg text-muted hover:bg-track hover:text-neg">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
+                        <Icon name="trash" size={16} />
                       </button>
                     </li>
                   );
@@ -247,7 +253,7 @@ function TransactionList() {
       <p className="mt-5 text-xs text-muted">{t('tx.localNote')}</p>
 
       {undo && (
-        <div role="status" className="fixed bottom-24 start-1/2 z-20 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-fg px-4 py-3 text-sm text-bg shadow-lg rtl:translate-x-1/2 md:bottom-8">
+        <div role="status" key={undo.ids[0]} className="toast fixed bottom-24 start-1/2 z-20 flex items-center gap-4 rounded-xl bg-fg px-4 py-3 text-sm text-bg shadow-lg md:bottom-8">
           <span>{undo.count > 1 ? t('tx.deletedPlan', { count: undo.count }) : t('tx.deleted')}</span>
           <button type="button" className="font-semibold underline" onClick={() => { void store.restoreTransactions(undo.ids); setUndo(null); }}>{t('tx.undo')}</button>
         </div>

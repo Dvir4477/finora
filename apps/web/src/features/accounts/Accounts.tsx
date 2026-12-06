@@ -33,7 +33,7 @@ export function Accounts() {
     <div className="flex flex-col gap-5">
       <p className="rounded-xl border border-line bg-track px-4 py-3 text-sm">{t('accounts.manualNote')}</p>
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="card p-5">
+        <div className="card card-hover rise hero-glow p-5">
           <p className="text-sm text-muted">{t('accounts.available')}</p>
           <p className="num text-3xl font-bold">{money(b.liquidMinor)}</p>
           <p className="mt-1 text-xs text-muted">{t('accounts.availableHint')}</p>
@@ -81,7 +81,7 @@ function AccountCard({ account, balanceMinor }: { account: AccountRow; balanceMi
   }
 
   return (
-    <li className="card flex flex-col gap-3 p-5">
+    <li className="card card-hover rise flex flex-col gap-3 p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-semibold">{name}</p>

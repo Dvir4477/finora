@@ -5,12 +5,14 @@
   --bg: #0B1220; --side: #111C2E; --card: #162235; --line: #23324A; --track: #1C2A40;
   --fg: #F8FAFC; --muted: #94A3B8; --accent: #10B981; --on-accent: #052016;
   --info: #60A5FA; --pos: #4ADE80; --neg: #F87171; --warn: #FBBF24;
+  --inc: #10B981; --exp: #64748B;
   color-scheme: dark;
 }
 [data-theme="light"] {
   --bg: #F7F8FA; --side: #EEF2F6; --card: #FFFFFF; --line: #E2E8F0; --track: #EEF2F6;
   --fg: #0B1220; --muted: #475569; --accent: #047857; --on-accent: #FFFFFF;
   --info: #1D4ED8; --pos: #15803D; --neg: #B91C1C; --warn: #B45309;
+  --inc: #059669; --exp: #94A3B8;
   color-scheme: light;
 }
 
@@ -36,4 +38,60 @@ select.input { padding-inline-end: 28px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .card-hover:hover { transform: none; } }
+
+/* ---------- Motion (all switched off by prefers-reduced-motion above) ---------- */
+:root { --ease-out: cubic-bezier(.2, .7, .2, 1); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes toast-in { from { opacity: 0; transform: translate(var(--tx, -50%), 16px); } to { opacity: 1; transform: translate(var(--tx, -50%), 0); } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes flash { from { background: color-mix(in srgb, var(--accent) 18%, transparent); } to { background: transparent; } }
+
+/* Cards and sections rise in one after another (--i = order). */
+.rise { animation: rise .5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.screen-enter { animation: fade .25s ease-out both; }
+
+/* Chart bars grow from the axis; progress bars fill from the reading start. */
+.bar { transform-origin: bottom; animation: grow-y .7s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.fill { transform-origin: left; animation: grow-x .8s var(--ease-out) both; animation-delay: .15s; }
+[dir="rtl"] .fill { transform-origin: right; }
+.draw { stroke-dasharray: 1; animation: draw 1s var(--ease-out) both; animation-delay: .2s; }
+
+/* Cards lift a little under the pointer. */
+.card { transition: transform .2s var(--ease-out), border-color .2s, box-shadow .2s; }
+.card-hover:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* Buttons and links press in. */
+button, a { transition: transform .12s ease, background-color .15s, color .15s, border-color .15s, opacity .15s; }
+button:active:not(:disabled) { transform: scale(.97); }
+
+/* The hero: one soft accent light in the corner. */
+.hero-glow { background:
+  radial-gradient(520px 220px at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+  var(--card); }
+[dir="rtl"] .hero-glow { background:
+  radial-gradient(520px 220px at 100% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+  var(--card); }
+
+.skeleton { background: linear-gradient(90deg, var(--track) 25%, color-mix(in srgb, var(--track) 50%, var(--card)) 50%, var(--track) 75%);
+  background-size: 400% 100%; animation: shimmer 1.4s linear infinite; }
+
+.toast { animation: toast-in .3s var(--ease-out) both; }
+[dir="rtl"] .toast { --tx: 50%; }
+.pop { animation: pop .4s var(--ease-out) both; }
+.flash { animation: flash 1.6s ease-out both; }
+
+/* Sidebar active marker slides along the reading edge. */
+.nav-item { position: relative; }
+.nav-item[aria-current="page"]::before { content: ""; position: absolute; inset-block: 8px; inset-inline-start: -14px;
+  width: 3px; border-radius: 3px; background: var(--accent); animation: fade .3s ease-out; }
+
+/* Privacy mode: amounts soften rather than jump. */
+.num { transition: filter .25s, opacity .25s; }

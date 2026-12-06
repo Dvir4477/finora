@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Icon, Logo, type IconName } from '../ui/Icon.tsx';
 import { useSettings } from './settings.tsx';
 import { Dashboard } from '../features/dashboard/Dashboard.tsx';
 import { Transactions } from '../features/transactions/Transactions.tsx';
@@ -62,18 +63,23 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
   return (
     <div className="flex min-h-screen flex-wrap bg-bg text-fg">
       <aside className="hidden w-60 shrink-0 flex-col gap-6 border-e border-line bg-side px-3.5 py-6 md:flex">
-        <div className="px-2">
-          <p className="num text-[15px] font-bold tracking-[.12em]">FINORA</p>
-          <p className="text-xs text-muted">{t('app.slogan')}</p>
-        </div>
+        <a href="#/dashboard" className="flex items-center gap-2.5 px-2 no-underline">
+          <Logo />
+          <span>
+            <span className="num block text-[15px] font-bold tracking-[.12em]">FINORA</span>
+            <span className="block text-[11px] text-muted">{t('app.slogan')}</span>
+          </span>
+        </a>
         <nav aria-label={t('nav.label')} className="flex flex-col gap-3.5">
           {NAV.map((g) => (
             <div key={g.group} className="flex flex-col gap-0.5">
               <p className="px-2.5 pb-1 text-[11px] font-semibold text-muted">{t(g.group)}</p>
               {g.items.map((it) => (
                 <a key={it.id} href={`#/${it.id}`} aria-current={screen === it.id ? 'page' : undefined}
-                  className={`rounded-lg px-2.5 py-2 text-sm no-underline ${screen === it.id ? 'bg-track font-semibold' : 'text-muted hover:text-fg'}`}>
-                  {t(`nav.${it.id}`)}
+                  className={`nav-item flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline ${screen === it.id ? 'bg-track font-semibold text-fg' : 'text-muted hover:bg-track/60 hover:text-fg'}`}>
+                  <Icon name={it.id as IconName} size={17} className={screen === it.id ? 'text-accent' : ''} />
+                  <span className="flex-1">{t(`nav.${it.id}`)}</span>
+                  {!SCREENS[it.id] && <span className="text-[10px] text-muted">{t('nav.soon')}</span>}
                 </a>
               ))}
             </div>
@@ -83,28 +89,27 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
 
       <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-7">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold">{title}</h1>
+          <div className="flex items-center gap-3">
+            <span className="md:hidden"><Logo size={30} /></span>
+            <h1 key={screen} className="screen-enter text-2xl font-bold">{title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <IconButton label={t('top.privacy')} pressed={privacy} onClick={() => setPrivacy(!privacy)}>
-              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
-            </IconButton>
+            <IconButton label={privacy ? t('top.privacyOn') : t('top.privacy')} pressed={privacy} onClick={() => setPrivacy(!privacy)} icon={privacy ? 'eyeOff' : 'eye'} />
             <button type="button" aria-label={t('top.language')} onClick={() => setLang(lang === 'he' ? 'en' : 'he')}
               className="num size-11 rounded-[10px] border border-line bg-card text-[13px] font-semibold">{t('top.languageShort')}</button>
-            <IconButton label={t('top.theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-            </IconButton>
-            <a href="#/transactions" className="hidden h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent no-underline md:flex">+ {t('top.add')}</a>
+            <IconButton label={theme === 'dark' ? t('top.themeLight') : t('top.themeDark')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} icon={theme === 'dark' ? 'sun' : 'moon'} />
+            <a href="#/transactions" className="hidden h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent no-underline shadow-[0_6px_20px_-8px_var(--accent)] hover:brightness-110 md:flex"><Icon name="plus" size={16} strokeWidth={2.4} />{t('top.add')}</a>
           </div>
         </header>
 
+        <div key={screen} className="screen-enter">
         {render ? render() : (
           <section className="card p-8" role="status">
             <h2 className="text-lg font-semibold">{t('planned.title')}</h2>
             <p className="mt-1 text-sm text-muted">{t('planned.body', { phase })}</p>
           </section>
         )}
+        </div>
       </main>
 
       <MobileNav screen={screen} />
@@ -115,19 +120,19 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
 
 function MobileNav({ screen }: { screen: ScreenId }) {
   const { t } = useSettings();
-  const items: { id: ScreenId; label: string; main?: boolean }[] = [
-    { id: 'dashboard', label: t('nav.dashboard') },
-    { id: 'transactions', label: t('nav.transactions') },
-    { id: 'transactions', label: t('mnav.add'), main: true },
-    { id: 'budget', label: t('nav.budget') },
-    { id: 'more', label: t('mnav.more') },
+  const items: { id: ScreenId; label: string; icon: IconName; main?: boolean }[] = [
+    { id: 'dashboard', label: t('nav.dashboard'), icon: 'dashboard' },
+    { id: 'transactions', label: t('nav.transactions'), icon: 'transactions' },
+    { id: 'transactions', label: t('mnav.add'), icon: 'plus', main: true },
+    { id: 'budget', label: t('nav.budget'), icon: 'budget' },
+    { id: 'more', label: t('mnav.more'), icon: 'more' },
   ];
   return (
-    <nav aria-label={t('mnav.label')} className="fixed inset-x-0 bottom-0 z-10 flex h-[72px] items-center justify-around border-t border-line bg-side px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label={t('mnav.label')} className="fixed inset-x-0 bottom-0 z-10 flex h-[72px] items-center justify-around border-t border-line bg-side/90 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
       {items.map((it, i) => (
         <a key={i} href={`#/${it.id}`} aria-current={!it.main && screen === it.id ? 'page' : undefined}
-          className={`flex h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[11px] no-underline ${it.main ? 'bg-accent font-semibold text-on-accent' : screen === it.id ? 'font-semibold text-fg' : 'text-muted'}`}>
-          {it.main && <span className="text-xl leading-none" aria-hidden="true">+</span>}
+          className={`flex h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[11px] no-underline ${it.main ? '-mt-6 size-16 bg-accent font-semibold text-on-accent shadow-[0_8px_24px_-8px_var(--accent)]' : screen === it.id ? 'font-semibold text-fg' : 'text-muted'}`}>
+          <Icon name={it.icon} size={it.main ? 22 : 20} strokeWidth={it.main ? 2.4 : 1.8} className={!it.main && screen === it.id ? 'text-accent' : ''} />
           {it.label}
         </a>
       ))}
@@ -141,13 +146,14 @@ function MoreMenu() {
   return (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4">
       {NAV.map((g) => (
-        <section key={g.group} className="card p-2">
+        <section key={g.group} className="card rise p-2">
           <h2 className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">{t(g.group)}</h2>
           <ul>
             {g.items.map((it) => (
               <li key={it.id}>
-                <a href={`#/${it.id}`} className="flex h-12 items-center justify-between rounded-lg px-3 text-sm no-underline hover:bg-track">
-                  <span>{t(`nav.${it.id}`)}</span>
+                <a href={`#/${it.id}`} className="flex h-12 items-center gap-3 rounded-lg px-3 text-sm no-underline hover:bg-track">
+                  <Icon name={it.id as IconName} size={18} className="text-muted" />
+                  <span className="flex-1">{t(`nav.${it.id}`)}</span>
                   {!SCREENS[it.id] && <span className="text-xs text-muted">{t('nav.soon')}</span>}
                 </a>
               </li>
@@ -159,11 +165,11 @@ function MoreMenu() {
   );
 }
 
-function IconButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
+function IconButton({ label, onClick, pressed, icon }: { label: string; onClick: () => void; pressed?: boolean; icon: IconName }) {
   return (
     <button type="button" aria-label={label} aria-pressed={pressed} onClick={onClick}
-      className={`grid size-11 place-items-center rounded-[10px] border border-line ${pressed ? 'bg-track' : 'bg-card'}`}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">{children}</svg>
+      className={`grid size-11 place-items-center rounded-[10px] border border-line hover:border-accent/50 ${pressed ? 'bg-track text-accent' : 'bg-card'}`}>
+      <span key={icon} className="pop grid place-items-center"><Icon name={icon} /></span>
     </button>
   );
 }

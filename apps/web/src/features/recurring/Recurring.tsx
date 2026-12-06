@@ -18,7 +18,7 @@ export function Recurring() {
       <p className="rounded-xl border border-line bg-track px-4 py-3 text-sm">{t('rec.note')}</p>
       {recurringRules.length === 0
         ? <p className="card p-6 text-sm text-muted">{t('rec.empty')}</p>
-        : <ul className="card divide-y divide-line px-5">{recurringRules.map((r) => <RuleItem key={r.id} rule={r} />)}</ul>}
+        : <ul className="card rise divide-y divide-line px-5">{recurringRules.map((r) => <RuleItem key={r.id} rule={r} />)}</ul>}
       <AddRule />
     </div>
   );
@@ -89,7 +89,7 @@ function AddRule() {
 
   const seg = (k: 'expense' | 'income') => `h-11 flex-1 rounded-[9px] text-sm font-semibold ${kind === k ? 'bg-card text-fg shadow-sm' : 'text-muted'}`;
   return (
-    <section className="card p-5" aria-labelledby="add-rule">
+    <section className="card rise p-5" aria-labelledby="add-rule">
       <h2 id="add-rule" className="mb-4 text-lg font-semibold">{t('rec.addTitle')}</h2>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" noValidate>
         <div role="radiogroup" aria-label={t('tx.type')} className="flex gap-1 rounded-xl bg-track p-1 sm:col-span-2 lg:col-span-3 lg:max-w-xs">

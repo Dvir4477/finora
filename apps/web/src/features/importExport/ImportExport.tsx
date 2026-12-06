@@ -45,14 +45,14 @@ export function ImportExport() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <section className="card flex flex-col gap-3 p-5" aria-labelledby="io-backup">
+      <section className="card card-hover rise flex flex-col gap-3 p-5" aria-labelledby="io-backup">
         <h2 id="io-backup" className="text-lg font-semibold">{t('io.backupTitle')}</h2>
         <p className="text-sm text-muted">{t('io.backupBody')}</p>
         <p className="text-sm">{lastBackupAt ? t('io.lastBackup', { date: fmt.format(new Date(lastBackupAt)) }) : t('io.never')}</p>
         <button type="button" onClick={backup} className="h-11 self-start rounded-[10px] bg-accent px-5 text-sm font-semibold text-on-accent">{t('io.download')}</button>
       </section>
 
-      <section className="card flex flex-col gap-3 p-5" aria-labelledby="io-restore">
+      <section className="card card-hover rise flex flex-col gap-3 p-5" aria-labelledby="io-restore">
         <h2 id="io-restore" className="text-lg font-semibold">{t('io.restoreTitle')}</h2>
         <p className="text-sm text-muted">{t('io.restoreBody')}</p>
         {pending ? (

@@ -20,3 +20,18 @@ export const demoTransactions: Transaction[] = [
   { ...base, id: 'd7', type: 'transfer', amountMinor: -200_000, txDate: '2026-12-05', chargeDate: '2026-12-05', transferGroupId: 'g1' },
   { ...base, id: 'd8', type: 'transfer', amountMinor: 200_000, txDate: '2026-12-05', chargeDate: '2026-12-05', transferGroupId: 'g1', accountId: 'savings' },
 ];
+
+/** 12 months of demo history + 3 forecast months, for the demo dashboard chart only (minor units). */
+export const demoSeries = (() => {
+  const inc = [1780000, 1780000, 1780000, 1820000, 1820000, 1820000, 1860000, 1860000, 1860000, 1860000, 1860000, 1860000, 1860000, 1860000, 1860000];
+  const exp = [1690000, 1420000, 1510000, 1390000, 1680000, 1450000, 1520000, 1790000, 1610000, 1480000, 1560000, 1530000, 1580000, 1510000, 1540000];
+  return inc.map((income, i) => ({ month: i - 11, incomeMinor: income, expenseMinor: exp[i] }));
+})();
+
+export const demoUpcoming = [
+  { days: 1, key: 'home', amountMinor: -48600 },
+  { days: 4, key: 'card', amountMinor: -321200 },
+  { days: 6, key: 'savings', amountMinor: -200000 },
+  { days: 9, key: 'transport', amountMinor: -31200 },
+  { days: 12, key: 'leisure', amountMinor: -5500 },
+];

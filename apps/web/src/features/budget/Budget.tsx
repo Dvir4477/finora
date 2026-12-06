@@ -49,7 +49,7 @@ export function Budget() {
         <Stat label={t('budget.spent')} value={money(totalSpent)} />
         <Stat label={t('budget.left')} value={money(totalBudget - totalSpent)} negative={totalBudget - totalSpent < 0} />
       </section>
-      <section className="card p-5" aria-labelledby="budget-month">
+      <section className="card rise p-5" aria-labelledby="budget-month">
         <h2 id="budget-month" className="mb-1 text-lg font-semibold">{t('dash.thisMonth', { month })}</h2>
         {budgets.length === 0 && <p className="mb-2 text-sm text-muted">{t('budget.noBudgets')}</p>}
         <ul className="divide-y divide-line">
@@ -89,7 +89,7 @@ function BudgetRowItem({ cat, budget, spent, planned, fixed, day, days }: { cat:
           <span className="flex items-center gap-2 text-sm font-medium"><span className="size-2.5 rounded-full" style={{ background: cat.color }} aria-hidden="true" />{name}</span>
           <span className="num text-sm">{money(spent)}{budget > 0 && <span className="text-muted"> / {money(budget)}</span>}</span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-track"><div className={`h-2 rounded-full ${color}`} style={{ width: `${pct}%` }} /></div>
+        <div className="h-2 overflow-hidden rounded-full bg-track"><div className={`fill h-2 rounded-full ${color}`} style={{ width: `${pct}%` }} /></div>
         <p className="mt-1 text-xs text-muted">
           {budget === 0 ? t('budget.none') : spent > budget ? <span className="text-neg">{t('budget.over', { amount: money(spent - budget) })}</span> : `${t('budget.left')}: ${money(budget - spent)}`}
           {planned > 0 && ` · ${t('budget.planned', { amount: money(planned) })}`}
@@ -107,7 +107,7 @@ function BudgetRowItem({ cat, budget, spent, planned, fixed, day, days }: { cat:
 
 function Stat({ label, value, negative }: { label: string; value: string; negative?: boolean }) {
   return (
-    <div className="card p-5">
+    <div className="card card-hover rise p-5">
       <p className="text-sm text-muted">{label}</p>
       <p className={`num text-2xl font-bold ${negative ? 'text-neg' : ''}`}>{value}</p>
     </div>
