@@ -1,6 +1,6 @@
 /**
  * IndexedDB backend (browser). Schema version 1.
- * A schema change = a new db.version(n) block with an upgrade function; old versions are never edited.
+ * Version 2 adds settings. A schema change = a new db.version(n) block with an upgrade function; old versions are never edited.
  * Demo mode opens a separate database ("finora-demo"), so demo data never mixes with real data.
  */
 import Dexie from 'dexie';
@@ -15,6 +15,9 @@ export class FinoraDB extends Dexie {
       // Compound indexes keep month queries fast with 10,000+ rows.
       transactions: 'id, txDate, chargeDate, accountId, categoryId, status, transferGroupId, installmentPlanId, importBatchId, importHash, [accountId+chargeDate], [categoryId+chargeDate]',
     });
+    // v2 (0.3.0): settings table (payday and other financial settings that belong in backups).
+    // Existing tables are unchanged, so no upgrade function is needed.
+    this.version(2).stores({ settings: 'id' });
   }
 }
 

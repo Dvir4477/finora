@@ -5,7 +5,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AccountRow, CategoryRow, Store, TransactionRow } from '@finora/data';
 
-export interface Snapshot { categories: CategoryRow[]; accounts: AccountRow[]; transactions: TransactionRow[] }
+export interface Snapshot { categories: CategoryRow[]; accounts: AccountRow[]; transactions: TransactionRow[]; payDay?: number }
 interface DataCtx extends Snapshot { store: Store; ready: boolean; error: string | null }
 
 const Ctx = createContext<DataCtx | null>(null);
@@ -19,8 +19,8 @@ export function DataProvider({ store, initial, children }: { store: Store; initi
   useEffect(() => {
     let alive = true;
     const load = async () => {
-      const [categories, accounts, transactions] = await Promise.all([store.categories(), store.accounts(), store.transactions()]);
-      if (alive) { setSnap({ categories, accounts, transactions }); setReady(true); }
+      const [categories, accounts, transactions, payDay] = await Promise.all([store.categories(), store.accounts(), store.transactions(), store.getSetting<number>('payDay')]);
+      if (alive) { setSnap({ categories, accounts, transactions, payDay }); setReady(true); }
     };
     store.init().then(load).catch((e: unknown) => { if (alive) setError(String(e)); });
     const off = store.subscribe(() => { load().catch((e: unknown) => setError(String(e))); });

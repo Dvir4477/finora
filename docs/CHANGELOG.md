@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.3.0 — 2026-12-06
+- Accounts screen (manual only): balance from opening balance + transactions, "available to spend" vs total.
+- Balance adjustment: the user types the bank's balance; the difference is an 'adjustment' that never counts as income or expense.
+- Add account (any type, negative opening balance allowed); delete only when the account has no transactions, never the last one.
+- Payday setting; dashboard shows real "left to spend until payday" once balances are confirmed (otherwise a setup prompt, never an invented number).
+- Engine: balance from an opening date, planned outflows before payday, nextPayday. Fixed a negative-zero result.
+- Database schema v2: settings table (migration from v1 keeps all data).
+
 ## 0.2.0 — 2026-12-06
 - Transactions screen: quick add (type, amount, category, account, date, description), keeps the last choices for fast entry.
 - Search, type filter, list grouped by day, delete with 8-second undo.

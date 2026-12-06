@@ -125,7 +125,7 @@ function TransactionList() {
     return transactions.filter((tx) => {
       if (filter !== 'all' && tx.type !== filter) return false;
       if (!q) return true;
-      const hay = `${tx.description ?? ''} ${rowName(catById.get(tx.categoryId ?? ''), t)}`.toLowerCase();
+      const hay = `${tx.description ?? ''} ${tx.type === 'adjustment' ? t('tx.adjustment') : rowName(catById.get(tx.categoryId ?? ''), t)}`.toLowerCase();
       return hay.includes(q);
     });
   }, [transactions, query, filter, catById, t]);
@@ -186,16 +186,17 @@ function TransactionList() {
               <ul className="divide-y divide-line">
                 {g.items.map((tx) => {
                   const cat = catById.get(tx.categoryId ?? '');
-                  const name = tx.description || rowName(cat, t);
+                  const adj = tx.type === 'adjustment';
+                  const name = adj ? t('tx.adjustment') : tx.description || rowName(cat, t);
                   const income = tx.amountMinor > 0;
                   return (
                     <li key={tx.id} className="flex items-center gap-3 py-2.5">
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: cat?.color }} aria-hidden="true" />
+                      <span className={`size-2.5 shrink-0 rounded-full ${adj ? 'border border-muted' : ''}`} style={{ background: adj ? 'transparent' : cat?.color }} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{name}</p>
                         <p className="truncate text-xs text-muted">{tx.description ? `${rowName(cat, t)} · ` : ''}{rowName(accById.get(tx.accountId), t)}</p>
                       </div>
-                      <p className={`num text-sm font-semibold ${income ? 'text-pos' : ''}`}>{income ? '+' : '−'}{money(Math.abs(tx.amountMinor), tx.currency)}</p>
+                      <p className={`num text-sm font-semibold ${adj ? 'text-muted' : income ? 'text-pos' : ''}`}>{income ? '+' : '−'}{money(Math.abs(tx.amountMinor), tx.currency)}</p>
                       <button type="button" onClick={() => remove(tx.id)} aria-label={t('tx.delete', { name })}
                         className="grid size-11 place-items-center rounded-lg text-muted hover:bg-track hover:text-neg">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>

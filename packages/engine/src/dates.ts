@@ -84,3 +84,14 @@ export function budgetPeriod(d: ISODate, startDay = 1): { start: ISODate; end: I
   const end = addDays(addMonths(start, 1), -1);
   return { start, end };
 }
+
+/**
+ * Next payday strictly after today, for a salary paid on day P of the month (1–31, clamped to month end).
+ * On payday itself the money has arrived, so the next one is a month later.
+ */
+export function nextPayday(today: ISODate, payDay: number): ISODate {
+  if (!Number.isInteger(payDay) || payDay < 1 || payDay > 31) throw new RangeError('payDay must be 1–31');
+  const { y, m } = parseDate(today);
+  const thisMonth = makeDate(y, m, Math.min(payDay, daysInMonth(y, m)));
+  return thisMonth > today ? thisMonth : addMonths(makeDate(y, m, 1), 1, payDay);
+}

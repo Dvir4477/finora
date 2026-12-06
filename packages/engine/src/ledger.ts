@@ -77,9 +77,19 @@ export function savingsRate(t: Pick<PeriodTotals, 'incomeMinor' | 'expensesMinor
   return (t.incomeMinor - t.expensesMinor) / t.incomeMinor;
 }
 
-/** Balance = opening balance + every confirmed movement up to and including the date. */
-export function accountBalance(openingMinor: Minor, txs: readonly Transaction[], accountId: string, asOf: ISODate): Minor {
-  return openingMinor + sumMinor(txs.filter((t) => !t.deletedAt && t.accountId === accountId && t.status === 'confirmed' && t.chargeDate <= asOf).map((t) => t.amountMinor));
+/**
+ * Balance = opening balance + every confirmed movement from the opening date up to and including asOf.
+ * Movements dated before the opening date are history the opening balance already includes.
+ */
+export function accountBalance(openingMinor: Minor, txs: readonly Transaction[], accountId: string, asOf: ISODate, openingDate?: ISODate): Minor {
+  return openingMinor + sumMinor(txs.filter((t) => !t.deletedAt && t.accountId === accountId && t.status === 'confirmed'
+    && t.chargeDate <= asOf && (!openingDate || t.chargeDate >= openingDate)).map((t) => t.amountMinor));
+}
+
+/** Planned (not yet confirmed) outflows with a charge date in (from, to]: what is still due before payday. */
+export function plannedOutflows(txs: readonly Transaction[], from: ISODate, to: ISODate, accountIds?: ReadonlySet<string>): Minor {
+  return 0 - sumMinor(txs.filter((t) => !t.deletedAt && t.status === 'planned' && t.amountMinor < 0 && t.type !== 'transfer'
+    && t.chargeDate > from && t.chargeDate <= to && (!accountIds || accountIds.has(t.accountId))).map((t) => t.amountMinor));
 }
 
 /** Transfers must balance to zero per group; returns the ids of groups that do not. */

@@ -27,6 +27,12 @@ await store.addTransaction({ type: 'expense', amountMinor: 1850, txDate: today, 
 await store.addTransaction({ type: 'expense', amountMinor: 52000, txDate: today, categoryId: 'groceries', accountId: 'cash' });
 const full = await snap();
 
+// Accounts set up: both balances confirmed against the bank, payday on the 10th
+await store.reconcileAccount('checking', 1245000, today);
+await store.reconcileAccount('cash', 30000, today);
+await store.setSetting('payDay', 10);
+const setUp = { ...(await snap()), payDay: 10 };
+
 function render(lang: 'he' | 'en', theme: 'dark' | 'light', data: Snapshot, screen: ScreenId) {
   const html = renderToString(
     <SettingsProvider initialLang={lang} initialTheme={theme}>
@@ -61,6 +67,27 @@ for (const lang of ['he', 'en'] as const) {
 
     // Empty transactions screen
     assert.match(render(lang, theme, empty, 'transactions'), lang === 'he' ? /עוד אין תנועות/ : /No transactions yet/);
+
+    // Real data but accounts not confirmed → setup prompt instead of a made-up number
+    assert.match(dash, lang === 'he' ? /עדכן את היתרות בחשבונות/ : /update your account balances/);
+
+    // Accounts confirmed + payday → real free-to-spend: 12,450 + 300 = 12,750, nothing planned yet
+    const ready = render(lang, theme, setUp, 'dashboard');
+    assert.match(ready, lang === 'he' ? /נשאר לך להוציא עד המשכורת/ : /Left to spend until payday/);
+    assert.match(ready, /12,750\.00/);
+    assert.match(ready, lang === 'he' ? /ימים עד המשכורת|יום אחד עד המשכורת|יומיים עד המשכורת/ : /until payday/);
+    // Adjustments are not income: this month's income is still the salary only
+    assert.match(ready, /18,600\.00/);
+
+    // Accounts screen
+    const acc = render(lang, theme, setUp, 'accounts');
+    assert.match(acc, lang === 'he' ? /FINORA לא מתחברת לבנק/ : /does not connect to your bank/);
+    assert.match(acc, /12,450\.00/);
+    assert.match(acc, lang === 'he' ? /חשבון עו״ש/ : /Checking account/);
+    assert.match(render(lang, theme, empty, 'accounts'), lang === 'he' ? /היתרה עוד לא עודכנה/ : /Balance not updated yet/);
+
+    // The adjustment shows in the list with its own label
+    assert.match(render(lang, theme, setUp, 'transactions'), lang === 'he' ? /התאמת יתרה/ : /Balance adjustment/);
 
     // A planned screen says so
     assert.match(render(lang, theme, full, 'loans'), lang === 'he' ? /המסך הזה בתכנון/ : /This screen is planned/);

@@ -3,6 +3,7 @@ import { useSettings } from './settings.tsx';
 import { Dashboard } from '../features/dashboard/Dashboard.tsx';
 import { Transactions } from '../features/transactions/Transactions.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
+import { Accounts } from '../features/accounts/Accounts.tsx';
 
 export type ScreenId =
   | 'dashboard' | 'transactions' | 'budget' | 'recurring' | 'accounts' | 'cards'
@@ -25,6 +26,7 @@ const ALL: NavItem[] = NAV.flatMap((g) => g.items);
 const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
   dashboard: () => <Dashboard />,
   transactions: () => <Transactions />,
+  accounts: () => <Accounts />,
 };
 
 /** Screen from the address (#/transactions), so refresh and the back button work. */

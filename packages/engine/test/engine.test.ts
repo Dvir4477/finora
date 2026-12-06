@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   toMinor, fromMinor, allocateEven, convert, currencyExponent, roundHalfAwayFromZero,
-  addMonths, addDays, isLeapYear, budgetPeriod, daysBetween,
+  addMonths, addDays, isLeapYear, budgetPeriod, daysBetween, nextPayday,
   buildInstallmentPlan, applyPartialRefund, remainingLiability, cancelPlan,
   occurrences, materialize, occurrenceId,
-  periodTotals, savingsRate, accountBalance, netWorth, unbalancedTransfers, safeToSpend, budgetUsage,
+  periodTotals, savingsRate, accountBalance, plannedOutflows, netWorth, unbalancedTransfers, safeToSpend, budgetUsage,
   spitzerPayment, loanSchedule, totalInterest, simulateEarlyRepayment,
   type Transaction,
 } from '../src/index.ts';
@@ -325,4 +325,36 @@ test('property: every schedule repays the principal exactly', () => {
       assert.ok(rows.every((x) => x.interestMinor >= 0 && x.principalMinor >= 0));
     }
   }
+});
+
+test('nextPayday: later this month, next month, month-end clamping', () => {
+  assert.equal(nextPayday('2026-12-06', 10), '2026-12-10');
+  assert.equal(nextPayday('2026-12-10', 10), '2027-01-10'); // payday itself: salary already in
+  assert.equal(nextPayday('2026-12-20', 1), '2027-01-01');
+  assert.equal(nextPayday('2027-01-31', 31), '2027-02-28');
+  assert.equal(nextPayday('2027-02-15', 31), '2027-02-28');
+  assert.equal(nextPayday('2027-02-28', 31), '2027-03-31');
+  assert.throws(() => nextPayday('2026-12-06', 0));
+});
+
+test('balance counts only movements from the opening date', () => {
+  const txs = [
+    tx({ id: 'old', type: 'expense', amountMinor: -9999, chargeDate: '2026-11-30' }),
+    tx({ id: 'new', type: 'expense', amountMinor: -1000, chargeDate: '2026-12-02' }),
+    tx({ id: 'adj', type: 'adjustment', amountMinor: 250, chargeDate: '2026-12-03' }),
+  ];
+  assert.equal(accountBalance(100000, txs, 'checking', '2026-12-31', '2026-12-01'), 99250);
+  assert.equal(accountBalance(100000, txs, 'checking', '2026-12-02', '2026-12-01'), 99000);
+});
+
+test('planned outflows due before payday', () => {
+  const txs = [
+    tx({ id: 'p1', type: 'expense', amountMinor: -48600, status: 'planned', chargeDate: '2026-12-07' }),
+    tx({ id: 'p2', type: 'expense', amountMinor: -321200, status: 'planned', chargeDate: '2026-12-10' }),
+    tx({ id: 'late', type: 'expense', amountMinor: -5500, status: 'planned', chargeDate: '2026-12-11' }),
+    tx({ id: 'in', type: 'income', amountMinor: 1000, status: 'planned', chargeDate: '2026-12-08' }),
+    tx({ id: 'done', type: 'expense', amountMinor: -700, chargeDate: '2026-12-08' }),
+  ];
+  assert.equal(plannedOutflows(txs, '2026-12-06', '2026-12-10'), 369800);
+  assert.equal(plannedOutflows(txs, '2026-12-06', '2026-12-10', new Set(['cash'])), 0);
 });

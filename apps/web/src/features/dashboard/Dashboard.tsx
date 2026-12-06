@@ -3,12 +3,13 @@
  * With no transactions yet it shows clearly labelled demo data; after the first real
  * transaction it switches to the user's own data for the current month.
  */
-import { addDays, addMonths, daysBetween, periodTotals, safeToSpend, savingsRate, type Transaction } from '@finora/engine';
+import { addDays, addMonths, daysBetween, nextPayday, periodTotals, plannedOutflows, safeToSpend, savingsRate, type Transaction } from '@finora/engine';
 import { useSettings } from '../../app/settings.tsx';
 import { useData } from '../../app/data.tsx';
 import { LANGUAGES } from '../../i18n/index.ts';
 import { DEMO_TODAY, DEMO_PAYDAY, demoBalances, demoTransactions } from '../../lib/demo.ts';
 import { todayLocal } from '../transactions/Transactions.tsx';
+import { useBalances } from '../accounts/Accounts.tsx';
 
 export function Dashboard() {
   const { t, lang } = useSettings();
@@ -36,9 +37,9 @@ export function Dashboard() {
   const monthName = new Intl.DateTimeFormat(LANGUAGES[lang].locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
   return (
     <div className="flex flex-col gap-5">
+      <RealHero />
       <h2 className="text-sm font-semibold text-muted">{t('dash.thisMonth', { month: monthName })}</h2>
       <Kpis txs={transactions} from={from} to={to} />
-      <p className="rounded-xl bg-track px-4 py-3 text-sm text-muted">{t('dash.balanceLater')}</p>
     </div>
   );
 }
@@ -65,37 +66,69 @@ function Kpis({ txs, from, to }: { txs: readonly Transaction[]; from: string; to
   );
 }
 
-function DemoHero() {
+/** "Left to spend until payday" on the user's own data: liquid balances − planned charges before payday. */
+function RealHero() {
   const { t, money } = useSettings();
-  const days = daysBetween(DEMO_TODAY, DEMO_PAYDAY);
-  const s = safeToSpend(demoBalances.balanceMinor, demoBalances.dueMinor, demoBalances.plannedSavingsMinor, days);
+  const { transactions, payDay } = useData();
+  const today = todayLocal();
+  const b = useBalances(today);
+  if (!payDay || !b.allChecked) {
+    return (
+      <section className="card flex flex-wrap items-center justify-between gap-4 p-6">
+        <p className="text-sm">{t('hero.setup')}</p>
+        <a href="#/accounts" className="flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent no-underline">{t('hero.setupLink')}</a>
+      </section>
+    );
+  }
+  const payday = nextPayday(today, payDay);
+  const days = daysBetween(today, payday);
+  const due = plannedOutflows(transactions, today, payday, b.liquidIds);
+  const s = safeToSpend(b.liquidMinor, due, 0, days);
+  return (
+    <HeroLayout free={s.freeMinor} perDay={s.perDayMinor} days={days} rows={[
+      { label: t('hero.balance'), note: t('hero.balanceNote'), value: money(b.liquidMinor) },
+      { label: t('hero.due'), note: t('hero.dueNote'), value: '−' + money(due) },
+      { label: t('hero.savings'), note: t('hero.savingsNote'), value: '−' + money(0) },
+    ]} />
+  );
+}
+
+function HeroLayout({ free, perDay, days, rows }: { free: number; perDay: number | null; days: number; rows: { label: string; note?: string; value: string }[] }) {
+  const { t, money } = useSettings();
   return (
     <section className="card grid gap-7 p-7 md:grid-cols-2" aria-labelledby="hero-label">
       <div className="flex flex-col justify-center gap-2">
         <p id="hero-label" className="text-sm text-muted">{t('hero.label')}</p>
-        <p className="num text-5xl font-bold tracking-tight">{money(s.freeMinor)}</p>
+        <p className={`num text-5xl font-bold tracking-tight ${free < 0 ? 'text-neg' : ''}`}>{money(free)}</p>
         <p className="text-sm">
-          {s.perDayMinor !== null && t('hero.perDay', { amount: money(s.perDayMinor) })} · {t('hero.daysLeft', { count: days })}
+          {perDay !== null && perDay > 0 && <>{t('hero.perDay', { amount: money(perDay) })} · </>}{t('hero.daysLeft', { count: days })}
         </p>
       </div>
       <dl className="flex flex-col gap-3 border-line md:border-s md:ps-7">
-        <Row label={t('hero.balance')} value={money(demoBalances.balanceMinor)} />
-        <Row label={t('hero.due')} value={'−' + money(demoBalances.dueMinor)} />
-        <Row label={t('hero.savings')} value={'−' + money(demoBalances.plannedSavingsMinor)} />
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-baseline justify-between gap-3">
+            <dt><span className="text-sm">{r.label}</span>{r.note && <span className="block text-xs text-muted">{r.note}</span>}</dt>
+            <dd className="num text-[15px] font-medium">{r.value}</dd>
+          </div>
+        ))}
         <div className="flex items-baseline justify-between border-t border-line pt-3 font-semibold">
           <dt>{t('hero.free')}</dt>
-          <dd className="num text-lg text-accent">{money(s.freeMinor)}</dd>
+          <dd className={`num text-lg ${free < 0 ? 'text-neg' : 'text-accent'}`}>{money(free)}</dd>
         </div>
       </dl>
     </section>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function DemoHero() {
+  const { t, money } = useSettings();
+  const days = daysBetween(DEMO_TODAY, DEMO_PAYDAY);
+  const s = safeToSpend(demoBalances.balanceMinor, demoBalances.dueMinor, demoBalances.plannedSavingsMinor, days);
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-sm">{label}</dt>
-      <dd className="num text-[15px] font-medium">{value}</dd>
-    </div>
+    <HeroLayout free={s.freeMinor} perDay={s.perDayMinor} days={days} rows={[
+      { label: t('hero.balance'), value: money(demoBalances.balanceMinor) },
+      { label: t('hero.due'), value: '−' + money(demoBalances.dueMinor) },
+      { label: t('hero.savings'), value: '−' + money(demoBalances.plannedSavingsMinor) },
+    ]} />
   );
 }

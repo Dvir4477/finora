@@ -9,7 +9,7 @@
  *
  * Deletes are soft (deletedAt), so "undo" and future sync both work.
  */
-import { parseDate, assertMinor, type ISODate, type Minor, type Transaction } from '@finora/engine';
+import { parseDate, assertMinor, accountBalance, type ISODate, type Minor, type Transaction } from '@finora/engine';
 
 export interface Base { id: string; createdAt: string; updatedAt: string; deletedAt?: string; rev: number }
 
@@ -20,8 +20,18 @@ export interface AccountRow extends Base {
   type: 'checking' | 'cash' | 'savings' | 'joint' | 'investment' | 'wallet' | 'foreign' | 'custom';
   currency: string;
   openingBalanceMinor: Minor;
+  /** Balance is counted from this date; earlier movements are already inside the opening balance. */
+  openingDate?: ISODate;
+  /** Last date the user confirmed the balance against the bank (opening or adjustment). */
+  balanceCheckedAt?: ISODate;
   creditLimitMinor?: Minor;
 }
+
+export const ACCOUNT_TYPES = ['checking', 'cash', 'savings', 'joint', 'investment', 'wallet', 'custom'] as const;
+/** Money available for everyday spending; savings and investments are not. */
+export const LIQUID_TYPES: ReadonlySet<string> = new Set(['checking', 'cash', 'joint', 'wallet', 'custom']);
+
+export interface SettingRow { id: string; value: unknown; updatedAt: string }
 
 export interface CategoryRow extends Base {
   nameKey?: string;
@@ -40,7 +50,7 @@ export type TransactionRow = Transaction & Base & {
   importHash?: string;
 };
 
-export type TableName = 'accounts' | 'categories' | 'transactions';
+export type TableName = 'accounts' | 'categories' | 'transactions' | 'settings';
 
 export interface Backend {
   all<T>(table: TableName): Promise<T[]>;
@@ -57,8 +67,16 @@ export interface NewTransaction {
   description?: string;
 }
 
+export interface NewAccount {
+  name: string;
+  type: AccountRow['type'];
+  openingBalanceMinor: Minor;
+  openingDate: ISODate;
+}
+
+export type ErrorField = 'amount' | 'date' | 'category' | 'account' | 'type' | 'name' | 'accountHasTransactions' | 'lastAccount';
 export class ValidationError extends Error {
-  constructor(public field: 'amount' | 'date' | 'category' | 'account' | 'type', message: string) { super(message); }
+  constructor(public field: ErrorField, message: string) { super(message); }
 }
 
 const C = (id: string, kind: 'income' | 'expense', color: string) => ({ id, nameKey: `cat.${id}`, kind, color });
@@ -142,6 +160,63 @@ export function createStore(backend: Backend, baseCurrency = 'ILS') {
       await backend.put('transactions', [row]);
       emit();
       return row;
+    },
+
+    async addAccount(input: NewAccount): Promise<AccountRow> {
+      const name = input.name.trim();
+      if (!name || name.length > 60) throw new ValidationError('name', 'name must be 1–60 characters');
+      if (!(ACCOUNT_TYPES as readonly string[]).includes(input.type)) throw new ValidationError('type', 'unknown account type');
+      try { assertMinor(input.openingBalanceMinor); } catch { throw new ValidationError('amount', 'opening balance must be whole minor units'); }
+      try { parseDate(input.openingDate); } catch { throw new ValidationError('date', 'invalid date'); }
+      const row: AccountRow = { id: newId(), ...meta(), name, type: input.type, currency: baseCurrency,
+        openingBalanceMinor: input.openingBalanceMinor, openingDate: input.openingDate, balanceCheckedAt: input.openingDate };
+      await backend.put('accounts', [row]);
+      emit();
+      return row;
+    },
+
+    /**
+     * Balance adjustment (התאמת יתרה): the user types the real balance from the bank;
+     * the difference is recorded as an 'adjustment' movement, which changes the balance
+     * but is never counted as income or expense. Returns null when nothing differs.
+     */
+    async reconcileAccount(accountId: string, actualMinor: Minor, asOf: ISODate): Promise<TransactionRow | null> {
+      try { assertMinor(actualMinor); } catch { throw new ValidationError('amount', 'balance must be whole minor units'); }
+      try { parseDate(asOf); } catch { throw new ValidationError('date', 'invalid date'); }
+      const acc = (await backend.all<AccountRow>('accounts')).find((a) => a.id === accountId && !a.deletedAt);
+      if (!acc) throw new ValidationError('account', 'unknown account');
+      const txs = (await backend.all<TransactionRow>('transactions')).filter((t) => !t.deletedAt);
+      const current = accountBalance(acc.openingBalanceMinor, txs, acc.id, asOf, acc.openingDate);
+      const diff = actualMinor - current;
+      const t = now();
+      await backend.put('accounts', [{ ...acc, balanceCheckedAt: asOf, updatedAt: t, rev: acc.rev + 1 }]);
+      if (diff === 0) { emit(); return null; }
+      const row: TransactionRow = { id: newId(), ...meta(), type: 'adjustment', amountMinor: diff, currency: acc.currency,
+        txDate: asOf, chargeDate: asOf, accountId: acc.id, status: 'confirmed' };
+      await backend.put('transactions', [row]);
+      emit();
+      return row;
+    },
+
+    /** Only an account with no transactions can be deleted, and never the last one. */
+    async deleteAccount(accountId: string): Promise<void> {
+      const accounts = (await backend.all<AccountRow>('accounts')).filter((a) => !a.deletedAt);
+      const acc = accounts.find((a) => a.id === accountId);
+      if (!acc) throw new ValidationError('account', 'unknown account');
+      if (accounts.length === 1) throw new ValidationError('lastAccount', 'at least one account must remain');
+      const used = (await backend.all<TransactionRow>('transactions')).some((t) => !t.deletedAt && t.accountId === accountId);
+      if (used) throw new ValidationError('accountHasTransactions', 'account has transactions');
+      const t = now();
+      await backend.put('accounts', [{ ...acc, deletedAt: t, updatedAt: t, rev: acc.rev + 1 }]);
+      emit();
+    },
+
+    async getSetting<T>(id: string): Promise<T | undefined> {
+      return (await backend.all<SettingRow>('settings')).find((r) => r.id === id)?.value as T | undefined;
+    },
+    async setSetting(id: string, value: unknown): Promise<void> {
+      await backend.put('settings', [{ id, value, updatedAt: now() }]);
+      emit();
     },
 
     deleteTransactions: (ids: readonly string[]) => setDeleted(ids, true),
