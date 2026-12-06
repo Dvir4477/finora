@@ -3,7 +3,8 @@
  * search, type filter, list grouped by day, delete with undo.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { makeDate, toMinor, type ISODate } from '@finora/engine';
+import { toMinor, type ISODate } from '@finora/engine';
+import { todayLocal } from '../../lib/today.ts';
 import { ValidationError } from '@finora/data';
 import { useSettings } from '../../app/settings.tsx';
 import { rowName, useData } from '../../app/data.tsx';
@@ -12,11 +13,7 @@ import { LANGUAGES } from '../../i18n/index.ts';
 type Kind = 'expense' | 'income';
 const PAGE = 200;
 
-/** Today in the user's own time zone, as YYYY-MM-DD. */
-export function todayLocal(): ISODate {
-  const d = new Date();
-  return makeDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
-}
+export { todayLocal } from '../../lib/today.ts';
 
 export function Transactions() {
   return (
@@ -29,11 +26,12 @@ export function Transactions() {
 
 function QuickAdd() {
   const { t } = useSettings();
-  const { categories, accounts, store } = useData();
+  const { categories, accounts, cards, store } = useData();
   const [kind, setKind] = useState<Kind>('expense');
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [accountId, setAccountId] = useState('checking');
+  const [payment, setPayment] = useState('acc:checking'); // 'acc:<id>' or 'card:<id>'
+  const [installments, setInstallments] = useState('1');
   const [date, setDate] = useState<ISODate>(todayLocal);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +44,11 @@ function QuickAdd() {
     if (!options.some((c) => c.id === categoryId)) setCategoryId(options[0]?.id ?? '');
   }, [kind, categories]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [payKind, payId] = payment.split(':') as ['acc' | 'card', string];
+  const byCard = payKind === 'card' && kind === 'expense';
+  // Income never goes on a card.
+  useEffect(() => { if (kind === 'income' && payKind === 'card') setPayment('acc:checking'); }, [kind, payKind]);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -53,10 +56,16 @@ function QuickAdd() {
     let amountMinor: number;
     try { amountMinor = toMinor(amount, store.baseCurrency); } catch { setError(t('err.amount')); amountRef.current?.focus(); return; }
     try {
-      await store.addTransaction({ type: kind, amountMinor, txDate: date, categoryId, accountId, description });
-      // Keep type, category, account and date: the next entry is usually similar.
+      await store.addTransaction({
+        type: kind, amountMinor, txDate: date, categoryId, description,
+        accountId: byCard ? 'checking' : payId,
+        cardId: byCard ? payId : undefined,
+        installments: byCard ? Number(installments) || 1 : undefined,
+      });
+      // Keep type, category, payment method and date: the next entry is usually similar.
       setAmount('');
       setDescription('');
+      setInstallments('1');
       setSaved(true);
       amountRef.current?.focus();
     } catch (err) {
@@ -86,15 +95,28 @@ function QuickAdd() {
             {options.map((c) => <option key={c.id} value={c.id}>{rowName(c, t)}</option>)}
           </select>
         </Field>
-        <Field label={t('tx.account')} htmlFor="qa-acc">
-          <select id="qa-acc" value={accountId} onChange={(e) => setAccountId(e.target.value)} className="input">
-            {accounts.map((a) => <option key={a.id} value={a.id}>{rowName(a, t)}</option>)}
+        <Field label={t('pay.method')} htmlFor="qa-acc">
+          <select id="qa-acc" value={payment} onChange={(e) => setPayment(e.target.value)} className="input">
+            <optgroup label={t('pay.accountsGroup')}>
+              {accounts.map((a) => <option key={a.id} value={`acc:${a.id}`}>{rowName(a, t)}</option>)}
+            </optgroup>
+            {kind === 'expense' && cards.length > 0 && (
+              <optgroup label={t('pay.cardsGroup')}>
+                {cards.map((c) => <option key={c.id} value={`card:${c.id}`}>{c.name}{c.last4 ? ` ·${c.last4}` : ''}</option>)}
+              </optgroup>
+            )}
           </select>
         </Field>
+        {byCard && (
+          <Field label={t('tx.installments')} htmlFor="qa-inst">
+            <input id="qa-inst" type="number" min={1} max={36} inputMode="numeric" value={installments}
+              onChange={(e) => setInstallments(e.target.value)} className="input num" dir="ltr" />
+          </Field>
+        )}
         <Field label={t('tx.date')} htmlFor="qa-date">
           <input id="qa-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input num" required />
         </Field>
-        <Field label={t('tx.description')} htmlFor="qa-desc" className="md:col-span-2">
+        <Field label={t('tx.description')} htmlFor="qa-desc" className={byCard ? '' : 'md:col-span-2'}>
           <input id="qa-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="input"
             placeholder={t('tx.descriptionPlaceholder')} maxLength={120} autoComplete="off" />
         </Field>
@@ -110,11 +132,14 @@ function QuickAdd() {
 
 function TransactionList() {
   const { t, lang, money } = useSettings();
-  const { transactions, categories, accounts, store } = useData();
+  const { transactions, categories, accounts, cards, store } = useData();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | Kind>('all');
   const [limit, setLimit] = useState(PAGE);
-  const [undoIds, setUndoIds] = useState<string[] | null>(null);
+  const [undo, setUndo] = useState<{ ids: string[]; count: number } | null>(null);
+  const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  const today = todayLocal();
+  const shortDate = new Intl.DateTimeFormat(LANGUAGES[lang].locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const locale = LANGUAGES[lang].locale;
 
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -143,15 +168,15 @@ function TransactionList() {
   const dayLabel = (d: ISODate) => dayFmt.format(new Date(`${d}T12:00:00Z`));
 
   async function remove(id: string) {
-    await store.deleteTransactions([id]);
-    setUndoIds([id]);
+    const count = await store.deleteTransactions([id]);
+    setUndo({ ids: [id], count });
   }
 
   useEffect(() => {
-    if (!undoIds) return;
-    const timer = setTimeout(() => setUndoIds(null), 8000);
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(timer);
-  }, [undoIds]);
+  }, [undo]);
 
   return (
     <section className="card p-5 md:p-6" aria-labelledby="list-title">
@@ -194,9 +219,15 @@ function TransactionList() {
                       <span className={`size-2.5 shrink-0 rounded-full ${adj ? 'border border-muted' : ''}`} style={{ background: adj ? 'transparent' : cat?.color }} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{name}</p>
-                        <p className="truncate text-xs text-muted">{tx.description ? `${rowName(cat, t)} · ` : ''}{rowName(accById.get(tx.accountId), t)}</p>
+                        <p className="truncate text-xs text-muted">
+                          {tx.description ? `${rowName(cat, t)} · ` : ''}
+                          {tx.cardId ? cardById.get(tx.cardId)?.name ?? '' : rowName(accById.get(tx.accountId), t)}
+                          {tx.installmentN ? ` · ${t('tx.installmentOf', { n: tx.installmentN, count: tx.installmentCount ?? 0 })}` : ''}
+                          {tx.cardId && !tx.installmentN && tx.chargeDate > today ? ` · ${t('tx.chargesOn', { date: shortDate.format(new Date(`${tx.chargeDate}T12:00:00Z`)) })}` : ''}
+                        </p>
                       </div>
-                      <p className={`num text-sm font-semibold ${adj ? 'text-muted' : income ? 'text-pos' : ''}`}>{income ? '+' : '−'}{money(Math.abs(tx.amountMinor), tx.currency)}</p>
+                      {tx.status === 'planned' && <span className="rounded-full border border-dashed border-muted px-2 py-0.5 text-[11px] text-muted">{t('tx.planned')}</span>}
+                      <p className={`num text-sm font-semibold ${adj || tx.status === 'planned' ? 'text-muted' : income ? 'text-pos' : ''}`}>{income ? '+' : '−'}{money(Math.abs(tx.amountMinor), tx.currency)}</p>
                       <button type="button" onClick={() => remove(tx.id)} aria-label={t('tx.delete', { name })}
                         className="grid size-11 place-items-center rounded-lg text-muted hover:bg-track hover:text-neg">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
@@ -215,10 +246,10 @@ function TransactionList() {
 
       <p className="mt-5 text-xs text-muted">{t('tx.localNote')}</p>
 
-      {undoIds && (
+      {undo && (
         <div role="status" className="fixed bottom-24 start-1/2 z-20 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-fg px-4 py-3 text-sm text-bg shadow-lg rtl:translate-x-1/2 md:bottom-8">
-          <span>{t('tx.deleted')}</span>
-          <button type="button" className="font-semibold underline" onClick={() => { void store.restoreTransactions(undoIds); setUndoIds(null); }}>{t('tx.undo')}</button>
+          <span>{undo.count > 1 ? t('tx.deletedPlan', { count: undo.count }) : t('tx.deleted')}</span>
+          <button type="button" className="font-semibold underline" onClick={() => { void store.restoreTransactions(undo.ids); setUndo(null); }}>{t('tx.undo')}</button>
         </div>
       )}
     </section>

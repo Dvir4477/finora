@@ -33,10 +33,22 @@ await store.reconcileAccount('cash', 30000, today);
 await store.setSetting('payDay', 10);
 const setUp = { ...(await snap()), payDay: 10 };
 
+// A richer, separate dataset: card, installments, recurring rent, budget, backup date
+const rich = createStore(memoryBackend());
+await rich.init();
+const visa = await rich.addCard({ name: 'Visa Family', last4: '4417', limitMinor: 1500000, billingDay: 10, accountId: 'checking' });
+await rich.addTransaction({ type: 'expense', amountMinor: 120000, txDate: today, categoryId: 'shopping', accountId: 'checking', cardId: visa.id, installments: 12, description: 'Fridge' });
+await rich.addTransaction({ type: 'expense', amountMinor: 41000, txDate: today, categoryId: 'dining', accountId: 'checking', cardId: visa.id });
+await rich.addRecurringRule({ type: 'expense', amountMinor: 450000, categoryId: 'home', accountId: 'checking', description: 'Rent', frequency: 'monthly', startDate: `${today.slice(0, 7)}-01` }, today);
+await rich.setBudget('dining', 60000);
+await rich.setBudget('home', 450000);
+const richSnap: Snapshot = { categories: await rich.categories(), accounts: await rich.accounts(), transactions: await rich.transactions(),
+  cards: await rich.cards(), recurringRules: await rich.recurringRules(), budgets: await rich.budgets(), lastBackupAt: new Date().toISOString() };
+
 function render(lang: 'he' | 'en', theme: 'dark' | 'light', data: Snapshot, screen: ScreenId) {
   const html = renderToString(
     <SettingsProvider initialLang={lang} initialTheme={theme}>
-      <DataProvider store={store} initial={data}><App initialScreen={screen} /></DataProvider>
+      <DataProvider store={data === richSnap ? rich : store} initial={data}><App initialScreen={screen} /></DataProvider>
     </SettingsProvider>,
   );
   const text = html.replace(/<[^>]+>/g, ' ');
@@ -89,6 +101,39 @@ for (const lang of ['he', 'en'] as const) {
     // The adjustment shows in the list with its own label
     assert.match(render(lang, theme, setUp, 'transactions'), lang === 'he' ? /התאמת יתרה/ : /Balance adjustment/);
 
+    // Cards: limit use from future charges, last 4 digits only
+    const cardsPage = render(lang, theme, richSnap, 'cards');
+    assert.match(cardsPage, /Visa Family ·4417/);
+    assert.match(cardsPage, /15,000\.00/); // limit
+    assert.match(cardsPage, lang === 'he' ? /לא נשמר מספר כרטיס/ : /No card number is stored/);
+
+    // Transactions: installment label, card name, planned badge for future rent
+    const txPage = render(lang, theme, richSnap, 'transactions');
+    assert.match(txPage, lang === 'he' ? /תשלום 1 מתוך 12/ : /Installment 1 of 12/);
+    assert.match(txPage, lang === 'he' ? /מתוכנן/ : /Planned/);
+    assert.match(txPage, /Visa Family/);
+
+    // Recurring
+    const recPage = render(lang, theme, richSnap, 'recurring');
+    assert.match(recPage, /Rent/);
+    assert.match(recPage, lang === 'he' ? /כל חודש/ : /Every month/);
+
+    // Budget: dining 410 of 600 (purchase date basis)
+    const budPage = render(lang, theme, richSnap, 'budget');
+    assert.match(budPage, /410\.00/);
+    assert.match(budPage, /600\.00/);
+    assert.match(budPage, /5,100\.00/); // total budget 600 + 4,500
+    // Rent is fixed: it never gets a projected overrun (the old bug projected ₪18,750 on the 6th).
+    assert.doesNotMatch(budPage, lang === 'he' ? /בית וחשבונות[^ש]*בקצב הזה/ : /Home & bills[^S]*At this pace/);
+
+    // Backup screen and mobile More menu
+    assert.match(render(lang, theme, richSnap, 'importExport'), lang === 'he' ? /הורדת קובץ גיבוי/ : /Download backup file/);
+    assert.match(render(lang, theme, richSnap, 'more'), lang === 'he' ? /כרטיסי אשראי/ : /Credit cards/);
+
+    // Backup reminder shows without a backup, hides after one
+    assert.match(render(lang, theme, full, 'dashboard'), lang === 'he' ? /עוד לא גיבית/ : /not backed up/);
+    assert.doesNotMatch(render(lang, theme, richSnap, 'dashboard'), lang === 'he' ? /עוד לא גיבית/ : /not backed up/);
+
     // A planned screen says so
     assert.match(render(lang, theme, full, 'loans'), lang === 'he' ? /המסך הזה בתכנון/ : /This screen is planned/);
     // Update banner appears only after the service worker reports a new version
@@ -96,6 +141,17 @@ for (const lang of ['he', 'en'] as const) {
     console.log(`ok  ${lang} ${theme}`);
   }
 }
+// CSV: BOM for Excel, Hebrew headers, installments, no formula injection
+const { transactionsCsv } = await import('../src/lib/csv.ts');
+const { makeT } = await import('../src/i18n/index.ts');
+await rich.addTransaction({ type: 'expense', amountMinor: 100, txDate: today, categoryId: 'other', accountId: 'cash', description: '=HYPERLINK("http://x")' });
+const csv = transactionsCsv(await rich.transactions(), { categories: richSnap.categories, accounts: richSnap.accounts, cards: richSnap.cards! }, makeT('he'));
+assert.ok(csv.startsWith('\uFEFFתאריך,תאריך חיוב,סוג,סכום'));
+assert.match(csv, /,-100\.00,ILS,/);
+assert.match(csv, /,1\/12,/);
+assert.match(csv, /"'=HYPERLINK\(""http:\/\/x""\)"/);
+console.log('ok  csv export');
+
 const { setUpdateReady } = await import('../src/lib/pwa.ts');
 setUpdateReady(() => {});
 assert.match(render('he', 'dark', full, 'dashboard'), /יש גרסה חדשה של FINORA/);

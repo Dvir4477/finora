@@ -125,3 +125,24 @@ export function safeToSpend(balanceMinor: Minor, dueMinor: Minor, plannedSavings
   const freeMinor = balanceMinor - dueMinor - plannedSavingsMinor;
   return { freeMinor, perDayMinor: daysLeft > 0 ? Math.floor(freeMinor / daysLeft) : null };
 }
+
+/**
+ * Every outflow with a charge date in (from, to], planned or already recorded:
+ * card purchases waiting for the billing day, installments, recurring bills.
+ * Transfers and adjustments are not charges.
+ */
+export function dueOutflows(txs: readonly Transaction[], from: ISODate, to: ISODate, accountIds?: ReadonlySet<string>): Minor {
+  return 0 - sumMinor(txs.filter((t) => !t.deletedAt && t.amountMinor < 0 && t.type !== 'transfer' && t.type !== 'adjustment'
+    && t.chargeDate > from && t.chargeDate <= to && (!accountIds || accountIds.has(t.accountId))).map((t) => t.amountMinor));
+}
+
+/**
+ * Budget pace: if spending continues at the same daily rate, where does the period end?
+ * Returns null before day 3 of the period: too early for a fair projection.
+ * The projection is an estimate and must be shown as one.
+ */
+export function budgetPace(spentMinor: Minor, budgetMinor: Minor, dayOfPeriod: number, daysInPeriod: number): { projectedMinor: Minor; overByMinor: Minor } | null {
+  if (dayOfPeriod < 3 || daysInPeriod < dayOfPeriod || budgetMinor <= 0) return null;
+  const projectedMinor = Math.round((spentMinor / dayOfPeriod) * daysInPeriod);
+  return { projectedMinor, overByMinor: Math.max(0, projectedMinor - budgetMinor) };
+}

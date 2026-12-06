@@ -3,7 +3,7 @@
  * With no transactions yet it shows clearly labelled demo data; after the first real
  * transaction it switches to the user's own data for the current month.
  */
-import { addDays, addMonths, daysBetween, nextPayday, periodTotals, plannedOutflows, safeToSpend, savingsRate, type Transaction } from '@finora/engine';
+import { addDays, addMonths, daysBetween, dueOutflows, nextPayday, periodTotals, safeToSpend, savingsRate, type Transaction } from '@finora/engine';
 import { useSettings } from '../../app/settings.tsx';
 import { useData } from '../../app/data.tsx';
 import { LANGUAGES } from '../../i18n/index.ts';
@@ -37,6 +37,7 @@ export function Dashboard() {
   const monthName = new Intl.DateTimeFormat(LANGUAGES[lang].locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
   return (
     <div className="flex flex-col gap-5">
+      <BackupReminder />
       <RealHero />
       <h2 className="text-sm font-semibold text-muted">{t('dash.thisMonth', { month: monthName })}</h2>
       <Kpis txs={transactions} from={from} to={to} />
@@ -66,6 +67,20 @@ function Kpis({ txs, from, to }: { txs: readonly Transaction[]; from: string; to
   );
 }
 
+/** Data lives only in this browser: remind to back up when there is none, or it is over 14 days old. */
+function BackupReminder() {
+  const { t } = useSettings();
+  const { lastBackupAt } = useData();
+  const old = lastBackupAt ? Date.now() - Date.parse(lastBackupAt) > 14 * 86_400_000 : true;
+  if (!old) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn px-4 py-3 text-sm">
+      <span>{lastBackupAt ? t('io.remindOld') : t('io.remind')}</span>
+      <a href="#/importExport" className="font-semibold text-accent underline">{t('io.remindLink')}</a>
+    </div>
+  );
+}
+
 /** "Left to spend until payday" on the user's own data: liquid balances − planned charges before payday. */
 function RealHero() {
   const { t, money } = useSettings();
@@ -82,7 +97,7 @@ function RealHero() {
   }
   const payday = nextPayday(today, payDay);
   const days = daysBetween(today, payday);
-  const due = plannedOutflows(transactions, today, payday, b.liquidIds);
+  const due = dueOutflows(transactions, today, payday, b.liquidIds);
   const s = safeToSpend(b.liquidMinor, due, 0, days);
   return (
     <HeroLayout free={s.freeMinor} perDay={s.perDayMinor} days={days} rows={[

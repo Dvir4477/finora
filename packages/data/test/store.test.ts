@@ -132,3 +132,160 @@ test('settings: payday round-trips', async () => {
   await store.setSetting('payDay', 10);
   assert.equal(await store.getSetting<number>('payDay'), 10);
 });
+
+// ---------- cards & installments ----------
+async function withCard(billingDay = 10) {
+  const store = await fresh();
+  const card = await store.addCard({ name: 'ויזה', last4: '4417', limitMinor: 1500000, billingDay, accountId: 'checking' });
+  return { store, card };
+}
+
+test('card validation: no full card numbers, sane billing day', async () => {
+  const store = await fresh();
+  const field = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as ValidationError).field; } };
+  assert.equal(await field(store.addCard({ name: 'x', last4: '4580123412341234', limitMinor: 0, billingDay: 10, accountId: 'checking' })), 'last4');
+  assert.equal(await field(store.addCard({ name: 'x', last4: '12a4', limitMinor: 0, billingDay: 10, accountId: 'checking' })), 'last4');
+  assert.equal(await field(store.addCard({ name: 'x', limitMinor: 0, billingDay: 32, accountId: 'checking' })), 'billingDay');
+  assert.equal(await field(store.addCard({ name: 'x', limitMinor: -1, billingDay: 2, accountId: 'checking' })), 'amount');
+  assert.equal(await field(store.addCard({ name: 'x', limitMinor: 0, billingDay: 2, accountId: 'nope' })), 'account');
+});
+
+test('a card purchase is charged to the bank on the next billing day', async () => {
+  const { store, card } = await withCard(10);
+  const a = await store.addTransaction({ ...expense, amountMinor: 32000, txDate: '2026-12-03', cardId: card.id, accountId: 'cash' });
+  assert.equal(a.chargeDate, '2026-12-10');
+  assert.equal(a.txDate, '2026-12-03');
+  assert.equal(a.accountId, 'checking'); // the card's account, not the one passed
+  const b = await store.addTransaction({ ...expense, amountMinor: 5000, txDate: '2026-12-10', cardId: card.id });
+  assert.equal(b.chargeDate, '2027-01-10'); // bought on billing day: next month
+  const field = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as ValidationError).field; } };
+  assert.equal(await field(store.addTransaction({ type: 'income', amountMinor: 1, txDate: '2026-12-03', categoryId: 'salary', accountId: 'checking', cardId: card.id })), 'card');
+  assert.equal(await field(store.addTransaction({ ...expense, installments: 3 })), 'installments'); // no card
+});
+
+test('1,200 ₪ in 12 installments: 12 monthly charges of 100 ₪, no double counting', async () => {
+  const { store, card } = await withCard(10);
+  await store.addTransaction({ ...expense, amountMinor: 120000, txDate: '2026-12-03', cardId: card.id, installments: 12, description: 'מקרר' });
+  const txs = await store.transactions();
+  assert.equal(txs.length, 12);
+  assert.ok(txs.every((t) => t.amountMinor === -10000 && t.installmentCount === 12 && t.description === 'מקרר'));
+  assert.deepEqual(txs.map((t) => t.chargeDate).sort().slice(0, 2), ['2026-12-10', '2027-01-10']);
+  assert.equal(txs.map((t) => t.chargeDate).sort().at(-1), '2027-11-10');
+  // December counts 100 ₪, not 1,200 ₪
+  assert.equal(periodTotals(txs, { from: '2026-12-01', to: '2026-12-31', baseCurrency: 'ILS' }).expensesMinor, 10000);
+  assert.equal(periodTotals(txs, { from: '2026-12-01', to: '2026-12-31', baseCurrency: 'ILS', dateBasis: 'transaction' }).expensesMinor, 10000);
+  // The bank balance only drops as each installment is charged
+  assert.equal(accountBalance(0, txs, 'checking', '2026-12-09'), 0);
+  assert.equal(accountBalance(0, txs, 'checking', '2027-01-10'), -20000);
+});
+
+test('deleting one installment deletes the whole plan; undo restores all', async () => {
+  const { store, card } = await withCard(10);
+  await store.addTransaction({ ...expense, amountMinor: 100000, txDate: '2026-12-03', cardId: card.id, installments: 3 });
+  const [first] = await store.transactions();
+  assert.equal(await store.deleteTransactions([first.id]), 3);
+  assert.equal((await store.transactions()).length, 0);
+  await store.restoreTransactions([first.id]);
+  const back = await store.transactions();
+  assert.equal(back.length, 3);
+  assert.equal(back.reduce((s, t) => s + t.amountMinor, 0), -100000); // 333.34 + 333.33 + 333.33
+});
+
+test('a card with purchases cannot be deleted; an empty one can', async () => {
+  const { store, card } = await withCard();
+  const field = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as ValidationError).field; } };
+  const t = await store.addTransaction({ ...expense, cardId: card.id });
+  assert.equal(await field(store.deleteCard(card.id)), 'cardHasTransactions');
+  assert.equal(await field(store.deleteAccount('checking')), 'accountHasTransactions');
+  await store.deleteTransactions([t.id]);
+  await store.deleteCard(card.id);
+  assert.equal((await store.cards()).length, 0);
+});
+
+// ---------- recurring ----------
+const rent = { type: 'expense' as const, amountMinor: 450000, categoryId: 'home', accountId: 'checking', description: 'שכירות', frequency: 'monthly' as const, startDate: '2026-11-01' };
+
+test('recurring rule creates past occurrences as confirmed and future ones as planned', async () => {
+  const store = await fresh();
+  await store.addRecurringRule(rent, '2026-12-06');
+  const txs = await store.transactions();
+  // 1 Nov, 1 Dec confirmed; 1 Jan, 1 Feb planned (62-day horizon from 6 Dec = 6 Feb)
+  assert.deepEqual(txs.map((t) => `${t.txDate}:${t.status}`).sort(), ['2026-11-01:confirmed', '2026-12-01:confirmed', '2027-01-01:planned', '2027-02-01:planned']);
+  assert.ok(txs.every((t) => t.id.endsWith(t.txDate)));
+});
+
+test('syncing again, later, or after a deletion never duplicates or resurrects', async () => {
+  const store = await fresh();
+  await store.addRecurringRule(rent, '2026-12-06');
+  assert.equal(await store.syncRecurring('2026-12-06'), 0);
+  const jan = (await store.transactions()).find((t) => t.txDate === '2027-01-01')!;
+  await store.deleteTransactions([jan.id]); // the user skipped January
+  assert.equal(await store.syncRecurring('2026-12-20'), 0);
+  assert.ok(!(await store.transactions()).some((t) => t.txDate === '2027-01-01'));
+  // Time passes: February becomes confirmed, March is created
+  await store.syncRecurring('2027-02-02');
+  const txs = await store.transactions();
+  assert.equal(txs.find((t) => t.txDate === '2027-02-01')?.status, 'confirmed');
+  assert.ok(txs.some((t) => t.txDate === '2027-03-01' && t.status === 'planned'));
+});
+
+test('recurring on a card is charged on the billing day; stopping keeps history', async () => {
+  const { store, card } = await withCard(2);
+  const rule = await store.addRecurringRule({ ...rent, amountMinor: 5500, categoryId: 'leisure', cardId: card.id, startDate: '2026-11-18', description: 'מנוי' }, '2026-12-06');
+  const txs = await store.transactions();
+  assert.equal(txs.find((t) => t.txDate === '2026-12-18')?.chargeDate, '2027-01-02');
+  await store.deleteRecurringRule(rule.id, '2026-12-06');
+  assert.deepEqual((await store.transactions()).map((t) => t.txDate), ['2026-11-18']);
+  assert.equal((await store.recurringRules()).length, 0);
+});
+
+test('recurring validation', async () => {
+  const store = await fresh();
+  const field = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as ValidationError).field; } };
+  assert.equal(await field(store.addRecurringRule({ ...rent, frequency: 'hourly' as never }, '2026-12-06')), 'frequency');
+  assert.equal(await field(store.addRecurringRule({ ...rent, endDate: '2026-10-01' }, '2026-12-06')), 'date');
+  assert.equal(await field(store.addRecurringRule({ ...rent, categoryId: 'salary' }, '2026-12-06')), 'category');
+});
+
+// ---------- budgets ----------
+test('budgets: set, change, remove', async () => {
+  const store = await fresh();
+  await store.setBudget('groceries', 260000);
+  await store.setBudget('groceries', 280000);
+  await store.setBudget('dining', 60000);
+  assert.deepEqual((await store.budgets()).map((b) => [b.categoryId, b.amountMinor]).sort(), [['dining', 60000], ['groceries', 280000]]);
+  await store.setBudget('dining', 0);
+  assert.deepEqual((await store.budgets()).map((b) => b.categoryId), ['groceries']);
+  await assert.rejects(store.setBudget('salary', 100), ValidationError); // income category
+});
+
+// ---------- backup ----------
+test('backup round-trips exactly into an empty store', async () => {
+  const { store, card } = await withCard();
+  await store.addTransaction({ ...expense, amountMinor: 90000, cardId: card.id, installments: 3 });
+  await store.addRecurringRule(rent, '2026-12-06');
+  await store.setBudget('groceries', 260000);
+  await store.setSetting('payDay', 10);
+  const backup = JSON.parse(JSON.stringify(await store.exportBackup()));
+
+  const other = createStore(memoryBackend());
+  await other.init();
+  await other.addTransaction(expense); // will be replaced
+  const res = await other.restoreBackup(backup);
+  assert.equal(res.transactions, 7); // 3 installments + 4 rent
+  assert.deepEqual((await other.transactions()).map((t) => t.id).sort(), (await store.transactions()).map((t) => t.id).sort());
+  assert.equal((await other.cards())[0].last4, '4417');
+  assert.equal(await other.getSetting('payDay'), 10);
+  assert.equal((await other.budgets()).length, 1);
+});
+
+test('a bad file is rejected before anything is replaced', async () => {
+  const store = await fresh();
+  await store.addTransaction(expense);
+  for (const bad of [null, {}, { format: 'other' }, { format: 'finora-backup', version: 9, tables: {} },
+    { format: 'finora-backup', version: 1, tables: { transactions: [{ id: 'x', amountMinor: 1.5, txDate: 'a', chargeDate: 'b' }] } },
+    { format: 'finora-backup', version: 1, tables: { hackers: [] } }]) {
+    await assert.rejects(store.restoreBackup(bad), ValidationError);
+  }
+  assert.equal((await store.transactions()).length, 1);
+});

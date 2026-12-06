@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.4.0 — 2026-12-06 (Phase 1 core complete)
+- Credit cards (no card numbers; optional last 4 digits): billing day, charged-from account, limit use, next charge.
+- Card purchases are charged to the bank on the next billing day; installments (2–36) create one charge per month, counted once; deleting one installment deletes the plan, undo restores it.
+- Recurring payments: weekly to yearly, on an account or a card; deterministic ids (no duplicates across reloads/devices); planned until the date, then done; stopping keeps history.
+- Monthly budget per category on purchase date; pace forecast for variable spending only (fixed charges counted once), labelled as an estimate.
+- Backup to a JSON file and full restore with confirmation and validation; CSV export for Excel (BOM, formula-injection safe); backup reminder on the dashboard.
+- Dashboard "charges due before payday" now includes card charges, installments and recurring payments.
+- Mobile "More" menu reaches every screen. Database schema v3.
+
 ## 0.3.0 — 2026-12-06
 - Accounts screen (manual only): balance from opening balance + transactions, "available to spend" vs total.
 - Balance adjustment: the user types the bank's balance; the difference is an 'adjustment' that never counts as income or expense.

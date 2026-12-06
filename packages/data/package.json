@@ -1,6 +1,6 @@
 {
   "name": "@finora/data",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,8 +8,16 @@
     "./dexie": "./src/dexie.ts"
   },
   "scripts": {
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
   },
-  "dependencies": { "dexie": "^4.2.0", "@finora/engine": "*" },
-  "devDependencies": { "tsx": "^4.20.0" }
+  "dependencies": {
+    "dexie": "^4.2.0",
+    "@finora/engine": "*"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "@types/node": "^22.0.0"
+  }
 }

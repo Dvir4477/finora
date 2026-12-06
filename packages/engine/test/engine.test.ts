@@ -5,7 +5,7 @@ import {
   addMonths, addDays, isLeapYear, budgetPeriod, daysBetween, nextPayday,
   buildInstallmentPlan, applyPartialRefund, remainingLiability, cancelPlan,
   occurrences, materialize, occurrenceId,
-  periodTotals, savingsRate, accountBalance, plannedOutflows, netWorth, unbalancedTransfers, safeToSpend, budgetUsage,
+  periodTotals, savingsRate, accountBalance, plannedOutflows, dueOutflows, budgetPace, netWorth, unbalancedTransfers, safeToSpend, budgetUsage,
   spitzerPayment, loanSchedule, totalInterest, simulateEarlyRepayment,
   type Transaction,
 } from '../src/index.ts';
@@ -357,4 +357,24 @@ test('planned outflows due before payday', () => {
   ];
   assert.equal(plannedOutflows(txs, '2026-12-06', '2026-12-10'), 369800);
   assert.equal(plannedOutflows(txs, '2026-12-06', '2026-12-10', new Set(['cash'])), 0);
+});
+
+test('due outflows include recorded card charges waiting for the billing day', () => {
+  const txs = [
+    tx({ id: 'card', type: 'expense', amountMinor: -32000, txDate: '2026-12-03', chargeDate: '2026-12-10' }),
+    tx({ id: 'bill', type: 'expense', amountMinor: -48600, status: 'planned', chargeDate: '2026-12-07' }),
+    tx({ id: 'past', type: 'expense', amountMinor: -999, chargeDate: '2026-12-05' }),
+    tx({ id: 'adj', type: 'adjustment', amountMinor: -5000, chargeDate: '2026-12-08' }),
+    tx({ id: 'tr', type: 'transfer', amountMinor: -7000, chargeDate: '2026-12-08', transferGroupId: 'g' }),
+    tx({ id: 'after', type: 'expense', amountMinor: -100, chargeDate: '2026-12-11' }),
+  ];
+  assert.equal(dueOutflows(txs, '2026-12-06', '2026-12-10'), 80600);
+  assert.equal(dueOutflows([], '2026-12-06', '2026-12-10'), 0);
+  assert.ok(!Object.is(dueOutflows([], '2026-12-06', '2026-12-10'), -0));
+});
+
+test('budget pace projects the month and the overrun', () => {
+  assert.equal(budgetPace(41000, 60000, 2, 31), null); // too early
+  assert.deepEqual(budgetPace(41000, 60000, 6, 31), { projectedMinor: 211833, overByMinor: 151833 });
+  assert.deepEqual(budgetPace(10000, 60000, 15, 30), { projectedMinor: 20000, overByMinor: 0 });
 });
