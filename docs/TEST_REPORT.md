@@ -1,12 +1,12 @@
 # TEST_REPORT
 
-Generated from real runs on 2026-12-06 (v0.2.0) (Node v22.23.5). Not edited by hand.
+Generated from real runs on 2026-12-06 (v0.4.0). Not edited by hand.
 
 ## Calculation engine — `npm test -w @finora/engine`
 
 ```
-# tests 35
-# pass 35
+# tests 40
+# pass 40
 # fail 0
 ```
 
@@ -60,31 +60,54 @@ exit code 0
 
 ```
 ok 1 - init seeds categories and accounts once
-ok 2 - an expense is stored negative, an income positive
-ok 3 - validation rejects bad input with the field name
-ok 4 - list is newest first; delete hides; restore brings back (undo)
-ok 5 - subscribers hear every change
-ok 6 - stored rows feed the engine directly and give the right month totals
-# tests 6
-# pass 6
+ok 2 - categories and accounts keep the planned order, whatever order storage returns
+ok 3 - an expense is stored negative, an income positive
+ok 4 - validation rejects bad input with the field name
+ok 5 - list is newest first; delete hides; restore brings back (undo)
+ok 6 - subscribers hear every change
+ok 7 - stored rows feed the engine directly and give the right month totals
+ok 8 - add account validates and stores the opening balance and date
+ok 9 - balance adjustment records the difference, never as income or expense
+ok 10 - an account with transactions, or the last account, cannot be deleted
+ok 11 - settings: payday round-trips
+ok 12 - card validation: no full card numbers, sane billing day
+ok 13 - a card purchase is charged to the bank on the next billing day
+ok 14 - 1,200 ₪ in 12 installments: 12 monthly charges of 100 ₪, no double counting
+ok 15 - deleting one installment deletes the whole plan; undo restores all
+ok 16 - a card with purchases cannot be deleted; an empty one can
+ok 17 - recurring rule creates past occurrences as confirmed and future ones as planned
+ok 18 - syncing again, later, or after a deletion never duplicates or resurrects
+ok 19 - recurring on a card is charged on the billing day; stopping keeps history
+ok 20 - recurring validation
+ok 21 - budgets: set, change, remove
+ok 22 - backup round-trips exactly into an empty store
+ok 23 - a bad file is rejected before anything is replaced
+# tests 23
+# pass 23
 # fail 0
 ```
 
 ## App smoke test — `npm run smoke -w @finora/web`
 
-Renders the app to HTML in Hebrew and English, dark and light: demo dashboard on an empty store, real dashboard and transactions screen on a store with transactions, empty states, and a planned screen.
+Renders every built screen in Hebrew and English, dark and light, on empty, partial and full datasets (accounts, card with installments, recurring rent, budgets), plus CSV export and the update banner.
 
 ```
 ok  he dark
 ok  he light
 ok  en dark
 ok  en light
+ok  csv export
+ok  update banner
 smoke: all renders passed
 ```
 
 ## Also run in CI on every push
 
 Type check of all packages and the Vite production build (GitHub Actions, see the Actions tab).
+
+## Live site check (built-in browser, v0.4.0)
+
+Update banner applied the new version; IndexedDB migrated v2 → v3 with data kept; added a card, a ₪900 purchase in 3 installments (3 × ₪300 on Dec 10, Jan 10, Feb 10), card limit use 18%, dashboard due charges ₪300; deleting one installment removed all 3; test data removed afterwards.
 
 ## Not run yet
 

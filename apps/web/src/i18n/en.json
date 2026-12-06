@@ -81,7 +81,7 @@
   "tx.count_one": "1 transaction",
   "tx.count_other": "{count} transactions",
   "tx.showMore": "Show more",
-  "tx.localNote": "Transactions are saved only in this browser, on this device. Backup to a file comes later in Phase 1.",
+  "tx.localNote": "Transactions are saved only in this browser, on this device. To keep them safe, download a backup file in Import & export.",
   "err.amount": "Enter an amount above zero, with up to 2 decimals.",
   "err.date": "The date is not valid.",
   "err.category": "Choose a category.",
@@ -250,5 +250,6 @@
   "err.installments": "Installments must be 1–36, on a credit card only.",
   "err.cardHasTransactions": "This card has transactions, so it cannot be deleted.",
   "err.frequency": "Invalid frequency.",
-  "err.backup": "The file is not a valid backup."
+  "err.backup": "The file is not a valid backup.",
+  "nav.soon": "Coming soon"
 }

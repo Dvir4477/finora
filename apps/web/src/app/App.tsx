@@ -148,7 +148,7 @@ function MoreMenu() {
               <li key={it.id}>
                 <a href={`#/${it.id}`} className="flex h-12 items-center justify-between rounded-lg px-3 text-sm no-underline hover:bg-track">
                   <span>{t(`nav.${it.id}`)}</span>
-                  {!SCREENS[it.id] && <span className="text-xs text-muted">{t('tx.planned')}</span>}
+                  {!SCREENS[it.id] && <span className="text-xs text-muted">{t('nav.soon')}</span>}
                 </a>
               </li>
             ))}
