@@ -3,7 +3,7 @@
  * A schema change = a new db.version(n) block; old versions are never edited, so existing data upgrades in place.
  * Demo mode opens a separate database ("finora-demo"), so demo data never mixes with real data.
  */
-import Dexie from 'dexie';
+import Dexie, { type Table } from 'dexie';
 import type { Backend, TableName } from './store.ts';
 
 export class FinoraDB extends Dexie {
@@ -29,11 +29,15 @@ export class FinoraDB extends Dexie {
 }
 
 export function dexieBackend(db: FinoraDB = new FinoraDB()): Backend {
+  // Rows are validated by the store; here every table is a plain object table keyed by id.
+  // (An explicit simple type also keeps TypeScript from expanding Dexie's deep generics.)
+  const table = (t: TableName): Table<object, string> => db.table(t);
   return {
-    all: <T,>(t: TableName) => db.table(t).toArray() as Promise<T[]>,
-    put: async <T,>(t: TableName, rows: T[]) => { if (rows.length) await db.table(t).bulkPut(rows); },
+    all: async <T,>(t: TableName) => (await table(t).toArray()) as T[],
+    put: async <T,>(t: TableName, rows: T[]) => { if (rows.length) await table(t).bulkPut(rows as object[]); },
     replaceAll: async <T,>(t: TableName, rows: T[]) => {
-      await db.transaction('rw', db.table(t), async () => { await db.table(t).clear(); if (rows.length) await db.table(t).bulkPut(rows); });
+      const tbl = table(t);
+      await db.transaction('rw', tbl, async () => { await tbl.clear(); if (rows.length) await tbl.bulkPut(rows as object[]); });
     },
   };
 }
