@@ -18,8 +18,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm install
@@ -27,9 +27,8 @@ jobs:
         run: npm test
       - name: Render smoke test (Hebrew and English)
         run: npm run smoke -w @finora/web
-      - name: Type check (reported, not blocking yet)
+      - name: Type check
         run: npm run typecheck
-        continue-on-error: true
       - name: Build site
         run: npm run build
         env:

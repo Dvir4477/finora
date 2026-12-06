@@ -3,18 +3,24 @@ import { useSettings } from './settings.tsx';
 import { Dashboard } from '../features/dashboard/Dashboard.tsx';
 import { Transactions } from '../features/transactions/Transactions.tsx';
 
+export type ScreenId =
+  | 'dashboard' | 'transactions' | 'budget' | 'recurring' | 'accounts' | 'cards'
+  | 'goals' | 'loans' | 'forecast' | 'simulators' | 'networth' | 'reports' | 'importExport' | 'settings';
+
+interface NavItem { id: ScreenId; phase: number }
+interface NavGroup { group: string; items: NavItem[] }
+
 /** Navigation: 20 spec items in 6 groups. `phase` marks screens not built yet. */
-export const NAV = [
+export const NAV: NavGroup[] = [
   { group: 'nav.group.overview', items: [{ id: 'dashboard', phase: 1 }] },
   { group: 'nav.group.daily', items: [{ id: 'transactions', phase: 1 }, { id: 'budget', phase: 1 }, { id: 'recurring', phase: 1 }] },
   { group: 'nav.group.accounts', items: [{ id: 'accounts', phase: 1 }, { id: 'cards', phase: 1 }] },
   { group: 'nav.group.future', items: [{ id: 'goals', phase: 2 }, { id: 'loans', phase: 2 }, { id: 'forecast', phase: 2 }, { id: 'simulators', phase: 2 }] },
   { group: 'nav.group.assets', items: [{ id: 'networth', phase: 2 }, { id: 'reports', phase: 2 }] },
   { group: 'nav.group.settings', items: [{ id: 'importExport', phase: 1 }, { id: 'settings', phase: 1 }] },
-] as const;
+];
 
-export type ScreenId = (typeof NAV)[number]['items'][number]['id'];
-const ALL = NAV.flatMap((g) => g.items);
+const ALL: NavItem[] = NAV.flatMap((g) => g.items);
 const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
   dashboard: () => <Dashboard />,
   transactions: () => <Transactions />,
@@ -24,7 +30,7 @@ const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
 function screenFromHash(): ScreenId {
   if (typeof location === 'undefined') return 'dashboard';
   const id = location.hash.replace(/^#\/?/, '');
-  return (ALL.find((i) => i.id === id)?.id ?? 'dashboard') as ScreenId;
+  return ALL.find((i) => i.id === id)?.id ?? 'dashboard';
 }
 
 export function App({ initialScreen }: { initialScreen?: ScreenId }) {
