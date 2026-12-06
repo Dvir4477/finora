@@ -37,7 +37,9 @@ export function dexieBackend(db: FinoraDB = new FinoraDB()): Backend {
     put: async <T,>(t: TableName, rows: T[]) => { if (rows.length) await table(t).bulkPut(rows as object[]); },
     replaceAll: async <T,>(t: TableName, rows: T[]) => {
       const tbl = table(t);
-      await db.transaction('rw', tbl, async () => { await tbl.clear(); if (rows.length) await tbl.bulkPut(rows as object[]); });
+      // Dexie's transaction() overloads are too deep for TypeScript; this is the one signature used.
+      const tx = db.transaction.bind(db) as unknown as (mode: 'rw', scope: Table<object, string>, fn: () => Promise<void>) => Promise<void>;
+      await tx('rw', tbl, async () => { await tbl.clear(); if (rows.length) await tbl.bulkPut(rows as object[]); });
     },
   };
 }
