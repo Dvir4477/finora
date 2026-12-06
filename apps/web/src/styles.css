@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* Design tokens. Dark is the default; light overrides. Values from DESIGN_SYSTEM.md. */
+:root, [data-theme="dark"] {
+  --bg: #0B1220; --side: #111C2E; --card: #162235; --line: #23324A; --track: #1C2A40;
+  --fg: #F8FAFC; --muted: #94A3B8; --accent: #10B981; --on-accent: #052016;
+  --info: #60A5FA; --pos: #4ADE80; --neg: #F87171; --warn: #FBBF24;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #F7F8FA; --side: #EEF2F6; --card: #FFFFFF; --line: #E2E8F0; --track: #EEF2F6;
+  --fg: #0B1220; --muted: #475569; --accent: #047857; --on-accent: #FFFFFF;
+  --info: #1D4ED8; --pos: #15803D; --neg: #B91C1C; --warn: #B45309;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg); --color-side: var(--side); --color-card: var(--card); --color-line: var(--line);
+  --color-track: var(--track); --color-fg: var(--fg); --color-muted: var(--muted); --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent); --color-info: var(--info); --color-pos: var(--pos); --color-neg: var(--neg);
+  --color-warn: var(--warn);
+  --font-sans: "Heebo", "Inter", system-ui, sans-serif;
+}
+
+html[lang="en"] { --font-sans: "Inter", "Heebo", system-ui, sans-serif; }
+body { margin: 0; font-family: var(--font-sans); background: var(--bg); color: var(--fg); }
+
+/* Numbers: Inter with tabular digits in both languages, isolated from RTL reordering. */
+.num { font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
