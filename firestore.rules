@@ -1,0 +1,93 @@
+rules_version = '2';
+
+// FINORA security rules. The app hides screens, but THESE rules are the actual protection.
+// Tested in CI against the Firestore emulator (rules/rules.test.ts).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // Google/Apple/e-mail-link accounts are verified; password accounts must click the e-mail.
+    function verified() { return request.auth.token.email_verified == true; }
+    function profile(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
+    function activeUser(uid) { return exists(/databases/$(database)/documents/users/$(uid)) && profile(uid).status == 'active'; }
+    function onlyChanges(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    // Admin list: managed only by hand in the Firebase console. Nobody can grant themselves admin.
+    match /admins/{uid} {
+      allow read: if isMe(uid);
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      // Owner and admins read. Nobody else can even list users.
+      allow get: if isMe(uid) || isAdmin();
+      allow list: if isAdmin();
+      // First sign-in: the user creates their own profile, always as an active free account.
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['email', 'createdAt', 'lastSeenAt', 'lang', 'region', 'timeZone', 'providers', 'plan', 'status'])
+        && request.resource.data.plan == 'free' && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time && str(request.resource.data.email, 320);
+      // The user may refresh harmless fields; plan and status belong to admins (and later to payments).
+      allow update: if (isMe(uid) && onlyChanges(['lastSeenAt', 'lang', 'region', 'timeZone', 'providers', 'email', 'displayName'])
+                          && request.resource.data.lastSeenAt == request.time)
+                    || (isAdmin() && onlyChanges(['plan', 'status', 'adminNote'])
+                          && request.resource.data.plan in ['free', 'premium']
+                          && request.resource.data.status in ['active', 'blocked']);
+      allow delete: if isMe(uid);
+
+      // Wrapped encryption key. Admins have no access at all.
+      match /vault/{doc} {
+        allow read, delete: if isMe(uid);
+        allow write: if isMe(uid) && doc == 'keys' && verified()
+          && request.resource.data.keys().hasOnly(['v', 'byPassphrase', 'byRecovery', 'createdAt']);
+      }
+
+      // Encrypted rows. Only the owner, only while the account is active, only opaque blobs.
+      match /records/{rec} {
+        allow read: if isMe(uid) && activeUser(uid);
+        allow create, update: if isMe(uid) && verified() && activeUser(uid)
+          && rec.matches('^(accounts|categories|transactions|settings|cards|installmentPlans|recurringRules|budgets|importBatches):[A-Za-z0-9_@.:-]{1,120}$')
+          && request.resource.data.keys().hasOnly(['blob', 'at'])
+          && str(request.resource.data.blob, 200000) && request.resource.data.at == request.time;
+        allow delete: if isMe(uid);
+      }
+    }
+
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() && str(request.resource.data.text, 300)
+        && request.resource.data.lang in ['all', 'he', 'en'] && request.resource.data.active is bool;
+      allow delete: if isAdmin();
+    }
+
+    match /tickets/{id} {
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'subject', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.status == 'open' && str(request.resource.data.subject, 120)
+        && request.resource.data.createdAt == request.time;
+      // Owner can only re-open by replying; admins answer or close.
+      allow update: if (signedIn() && resource.data.uid == request.auth.uid && onlyChanges(['status', 'updatedAt']) && request.resource.data.status == 'open')
+                    || (isAdmin() && onlyChanges(['status', 'updatedAt']) && request.resource.data.status in ['open', 'answered', 'closed']);
+      allow delete: if false;
+
+      match /messages/{mid} {
+        function ticket() { return get(/databases/$(database)/documents/tickets/$(id)).data; }
+        function mine() { return signedIn() && ticket().uid == request.auth.uid; }
+        allow read: if mine() || isAdmin();
+        allow create: if request.resource.data.keys().hasOnly(['from', 'uid', 'body', 'at'])
+          && request.resource.data.uid == request.auth.uid && str(request.resource.data.body, 4000) && request.resource.data.at == request.time
+          && ((mine() && request.resource.data.from == 'user' && ticket().status != 'closed')
+              || (isAdmin() && request.resource.data.from == 'admin'));
+        allow update, delete: if false;
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

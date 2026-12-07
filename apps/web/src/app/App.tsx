@@ -11,11 +11,14 @@ import { Budget } from '../features/budget/Budget.tsx';
 import { ImportExport } from '../features/importExport/ImportExport.tsx';
 import { Settings } from '../features/settings/Settings.tsx';
 import { LegalPage } from '../features/legal/Legal.tsx';
+import { Account } from '../features/account/Account.tsx';
+import { Admin } from '../features/admin/Admin.tsx';
+import { useCloud } from '../cloud/CloudProvider.tsx';
 
 export type ScreenId =
   | 'dashboard' | 'transactions' | 'budget' | 'recurring' | 'accounts' | 'cards'
   | 'goals' | 'loans' | 'forecast' | 'simulators' | 'networth' | 'reports' | 'importExport' | 'settings' | 'more'
-  | 'privacy' | 'terms' | 'accessibility';
+  | 'privacy' | 'terms' | 'accessibility' | 'account' | 'admin';
 
 interface NavItem { id: ScreenId; phase: number }
 interface NavGroup { group: string; items: NavItem[] }
@@ -27,7 +30,7 @@ export const NAV: NavGroup[] = [
   { group: 'nav.group.accounts', items: [{ id: 'accounts', phase: 1 }, { id: 'cards', phase: 1 }] },
   { group: 'nav.group.future', items: [{ id: 'goals', phase: 2 }, { id: 'loans', phase: 2 }, { id: 'forecast', phase: 2 }, { id: 'simulators', phase: 2 }] },
   { group: 'nav.group.assets', items: [{ id: 'networth', phase: 2 }, { id: 'reports', phase: 2 }] },
-  { group: 'nav.group.settings', items: [{ id: 'importExport', phase: 1 }, { id: 'settings', phase: 1 }] },
+  { group: 'nav.group.settings', items: [{ id: 'account', phase: 1 }, { id: 'importExport', phase: 1 }, { id: 'settings', phase: 1 }, { id: 'admin', phase: 1 }] },
 ];
 
 const ALL: NavItem[] = [...NAV.flatMap((g) => g.items), ...(['more', 'privacy', 'terms', 'accessibility'] as const).map((id) => ({ id, phase: 1 }))];
@@ -44,7 +47,15 @@ const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
   privacy: () => <LegalPage doc="privacy" />,
   terms: () => <LegalPage doc="terms" />,
   accessibility: () => <LegalPage doc="accessibility" />,
+  account: () => <Account />,
+  admin: () => <Admin />,
 };
+
+/** Account appears only when cloud features are configured; Admin only for admins. */
+function useVisible() {
+  const c = useCloud();
+  return (id: ScreenId) => (id === 'account' ? c.enabled : id === 'admin' ? c.isAdmin : true);
+}
 
 /** Screen from the address (#/transactions), so refresh and the back button work. */
 function screenFromHash(): ScreenId {
@@ -55,6 +66,9 @@ function screenFromHash(): ScreenId {
 
 export function App({ initialScreen }: { initialScreen?: ScreenId }) {
   const { t, lang, setLang, theme, setTheme, privacy, setPrivacy } = useSettings();
+  const visible = useVisible();
+  const cloud = useCloud();
+  const notes = cloud.announcements.filter((a) => a.active && (a.lang === 'all' || a.lang === lang));
   const [screen, setScreen] = useState<ScreenId>(() => initialScreen ?? screenFromHash());
 
   useEffect(() => {
@@ -82,7 +96,7 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
           {NAV.map((g) => (
             <div key={g.group} className="flex flex-col gap-0.5">
               <p className="px-2.5 pb-1 text-[11px] font-semibold text-muted">{t(g.group)}</p>
-              {g.items.map((it) => (
+              {g.items.filter((it) => visible(it.id)).map((it) => (
                 <a key={it.id} href={`#/${it.id}`} aria-current={screen === it.id ? 'page' : undefined}
                   className={`nav-item flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline ${screen === it.id ? 'bg-track font-semibold text-fg' : 'text-muted hover:bg-track/60 hover:text-fg'}`}>
                   <Icon name={it.id as IconName} size={17} className={screen === it.id ? 'text-accent' : ''} />
@@ -110,6 +124,11 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
           </div>
         </header>
 
+        {notes.length > 0 && (
+          <div className="mb-4 flex flex-col gap-2" role="region" aria-label={t('ann.label')}>
+            {notes.map((n) => <p key={n.id} className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm">{n.text}</p>)}
+          </div>
+        )}
         <div key={screen} className="screen-enter">
         {render ? render() : (
           <section className="card p-8" role="status">
@@ -151,13 +170,14 @@ function MobileNav({ screen }: { screen: ScreenId }) {
 /** Mobile: every screen, grouped like the desktop sidebar. */
 function MoreMenu() {
   const { t } = useSettings();
+  const visible = useVisible();
   return (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-4">
       {NAV.map((g) => (
         <section key={g.group} className="card rise p-2">
           <h2 className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">{t(g.group)}</h2>
           <ul>
-            {g.items.map((it) => (
+            {g.items.filter((it) => visible(it.id)).map((it) => (
               <li key={it.id}>
                 <a href={`#/${it.id}`} className="flex h-12 items-center gap-3 rounded-lg px-3 text-sm no-underline hover:bg-track">
                   <Icon name={it.id as IconName} size={18} className="text-muted" />

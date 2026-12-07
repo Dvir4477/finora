@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.7.0 — 2026-12-07
+- Accounts (switched on only when the build has a Firebase config): e-mail + password with e-mail verification and reset, Google, e-mail magic link, Apple (behind a flag until an Apple Developer account exists).
+- End-to-end encrypted sync: a random AES-256 data key per user, wrapped by an encryption passphrase (PBKDF2-SHA256, 600k) and by a one-time recovery code. Rows are encrypted on the device with the record id as associated data; last-write-wins per row; no echo of pulled rows. The server and admins only ever see ciphertext.
+- Device ownership: a second account on the same device never absorbs the first one's data; sign-out can keep or remove local data.
+- Admin panel (Firestore admins/{uid} only): stats, sign-ups chart, regions and languages, users (search, plan, block), support inbox with replies, announcements shown in the app.
+- Support tickets for users; account deletion (cloud copy + login).
+- Firestore security rules with emulator tests in CI (who can read/write what, blocked users, no self-promotion to admin or premium).
+
 ## 0.6.0 — 2026-12-07
 - Import from bank and card files: CSV (UTF-8 or Windows-1255, any separator), XLSX (built-in reader, no dependency) and HTML "xls" exports. Header row and columns guessed and editable; debit/credit or one amount column; sign and date order options; preview with duplicates, errors and editable categories; categories learned from earlier choices, then keyword rules; one-step undo per import.
 - Edit a transaction (amount, date, category, description, account); installments edit category/description for the whole plan; card purchases move their charge date with the purchase date.

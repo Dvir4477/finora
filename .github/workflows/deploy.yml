@@ -29,10 +29,22 @@ jobs:
         run: npm run smoke -w @finora/web
       - name: Type check
         run: npm run typecheck
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Security rules tests (Firestore emulator)
+        run: npm run test:rules
       - name: Build site
         run: npm run build
         env:
           VITE_APP_BASE: /finora/
+          # Cloud features switch on only when these repository variables exist (Settings → Variables).
+          VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          VITE_AUTH_APPLE: ${{ vars.AUTH_APPLE }}
       - name: Install browser for end-to-end tests
         run: npx playwright install --with-deps chromium
       - name: End-to-end and accessibility tests (Hebrew and English, desktop and mobile)

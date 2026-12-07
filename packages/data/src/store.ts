@@ -635,6 +635,8 @@ export function createStore(backend: Backend, baseCurrency = 'ILS') {
     },
 
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    /** Rows were written behind the store's back (cloud sync): tell the screens to reload. */
+    notifyExternalChange() { emit(); },
   };
   return store;
 }

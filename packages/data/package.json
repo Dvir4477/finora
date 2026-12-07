@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/store.ts",
     "./dexie": "./src/dexie.ts",
-    "./import": "./src/import.ts"
+    "./import": "./src/import.ts",
+    "./crypto": "./src/crypto.ts",
+    "./sync": "./src/sync.ts"
   },
   "scripts": {
     "test": "tsx --test test/*.test.ts",

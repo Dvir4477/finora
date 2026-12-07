@@ -32,6 +32,8 @@ const P: Record<string, string> = {
   arrowDown: 'M12 5v14M19 12l-7 7-7-7',
   calendar: 'M3 4h18v18H3zM16 2v4M8 2v4M3 10h18',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  account: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM3.5 21a8.5 8.5 0 0 1 17 0',
+  admin: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
 };
 
 export type IconName = keyof typeof P;
