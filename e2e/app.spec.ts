@@ -4,7 +4,19 @@ import AxeBuilder from '@axe-core/playwright';
 const go = (page: Page, screen = 'dashboard') => page.goto(`./#/${screen}`);
 const amount = (page: Page) => page.getByLabel(/^סכום$|^Amount$/).first();
 /** On a phone the fixed bottom bar can cover a button that is "in view": bring it to the middle first, as a user would scroll. */
-const tap = async (l: Locator) => { await l.evaluate((el) => el.scrollIntoView({ block: 'center' })); await l.click(); };
+const tap = async (l: Locator, what: string) => {
+  await expect(l, `${what}: visible`).toBeVisible({ timeout: 8000 });
+  await expect(l, `${what}: enabled`).toBeEnabled({ timeout: 8000 });
+  await l.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  // If something covers the button, name it in the failure instead of timing out.
+  const onTop = await l.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return el.contains(top) ? 'ok' : `covered by ${top?.outerHTML.slice(0, 160)} at y=${Math.round(r.y)} of ${innerHeight}`;
+  });
+  expect(onTop, `${what}: nothing covers it`).toBe('ok');
+  await l.click({ timeout: 8000 });
+};
 
 test('opens in Hebrew, right to left, with the demo dashboard', async ({ page }) => {
   await go(page);
@@ -70,15 +82,15 @@ test('import a bank CSV, skip it the second time, undo', async ({ page }) => {
   await go(page, 'importExport');
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles(file);
   await expect(page.getByRole('status').filter({ hasText: '3 תנועות לייבוא' })).toBeVisible();
-  await tap(page.getByRole('button', { name: 'ייבוא 3 תנועות' }));
+  await tap(page.getByRole('button', { name: 'ייבוא 3 תנועות' }), 'import button');
   await expect(page.getByText('יובאו 3 תנועות')).toBeVisible();
 
-  await tap(page.getByRole('button', { name: 'ייבוא קובץ נוסף' }));
+  await tap(page.getByRole('button', { name: 'ייבוא קובץ נוסף' }), 'import another');
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles(file);
   await expect(page.getByRole('status').filter({ hasText: '0 תנועות לייבוא · 3 כבר קיימות' })).toBeVisible();
-  await tap(page.getByRole('button', { name: 'חזרה', exact: true }));
+  await tap(page.getByRole('button', { name: 'חזרה', exact: true }), 'back');
 
-  await tap(page.getByRole('button', { name: 'ביטול הייבוא' }).first());
+  await tap(page.getByRole('button', { name: 'ביטול הייבוא' }).first(), 'undo import');
   await go(page, 'transactions');
   await expect(page.getByText('עוד אין תנועות')).toBeVisible();
 });
