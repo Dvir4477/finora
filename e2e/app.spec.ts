@@ -1,8 +1,10 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const go = (page: Page, screen = 'dashboard') => page.goto(`./#/${screen}`);
 const amount = (page: Page) => page.getByLabel(/^סכום$|^Amount$/).first();
+/** On a phone the fixed bottom bar can cover a button that is "in view": bring it to the middle first, as a user would scroll. */
+const tap = async (l: Locator) => { await l.evaluate((el) => el.scrollIntoView({ block: 'center' })); await l.click(); };
 
 test('opens in Hebrew, right to left, with the demo dashboard', async ({ page }) => {
   await go(page);
@@ -68,15 +70,15 @@ test('import a bank CSV, skip it the second time, undo', async ({ page }) => {
   await go(page, 'importExport');
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles(file);
   await expect(page.getByRole('status').filter({ hasText: '3 תנועות לייבוא' })).toBeVisible();
-  await page.getByRole('button', { name: 'ייבוא 3 תנועות' }).click();
+  await tap(page.getByRole('button', { name: 'ייבוא 3 תנועות' }));
   await expect(page.getByText('יובאו 3 תנועות')).toBeVisible();
 
-  await page.getByRole('button', { name: 'ייבוא קובץ נוסף' }).click();
+  await tap(page.getByRole('button', { name: 'ייבוא קובץ נוסף' }));
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles(file);
   await expect(page.getByRole('status').filter({ hasText: '0 תנועות לייבוא · 3 כבר קיימות' })).toBeVisible();
-  await page.getByRole('button', { name: 'חזרה' }).click();
+  await tap(page.getByRole('button', { name: 'חזרה', exact: true }));
 
-  await page.getByRole('button', { name: 'ביטול הייבוא' }).first().click();
+  await tap(page.getByRole('button', { name: 'ביטול הייבוא' }).first());
   await go(page, 'transactions');
   await expect(page.getByText('עוד אין תנועות')).toBeVisible();
 });
