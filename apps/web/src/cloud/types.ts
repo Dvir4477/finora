@@ -31,3 +31,6 @@ export function errorKey(e: unknown): string {
   const short = code.replace(/^firestore\//, '');
   return (KNOWN_AUTH_ERRORS as readonly string[]).includes(short) ? `authErr.${short.replace(/^auth\//, '')}` : 'authErr.generic';
 }
+
+export interface Invite { email: string; note?: string; addedAt: number }
+export interface Feedback { id: string; uid: string; email: string; rating: number; text: string; screen: string; lang: string; version: string; createdAt: number }

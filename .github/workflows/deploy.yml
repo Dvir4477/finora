@@ -17,6 +17,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # true once the repo has the FIREBASE_SERVICE_ACCOUNT secret (added by the owner, never by code).
+      HAS_FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -39,12 +42,6 @@ jobs:
         run: npm run build
         env:
           VITE_APP_BASE: /finora/
-          # Cloud features switch on only when these repository variables exist (Settings → Variables).
-          VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
-          VITE_AUTH_APPLE: ${{ vars.AUTH_APPLE }}
       - name: Install browser for end-to-end tests
         run: npx playwright install --with-deps chromium
       - name: End-to-end and accessibility tests (Hebrew and English, desktop and mobile)
@@ -58,6 +55,17 @@ jobs:
           name: playwright-report
           path: test-results
           retention-days: 7
+      # The pilot with accounts lives on its own address (getfinora.web.app), never on the shared github.io one.
+      - name: Build pilot site (accounts on)
+        run: npm run build:firebase
+      - name: Deploy pilot site, security rules and indexes to Firebase
+        if: github.ref == 'refs/heads/main' && env.HAS_FIREBASE_SA == 'true'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx firebase deploy --only hosting,firestore --project getfinora --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

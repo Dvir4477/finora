@@ -24,7 +24,7 @@ import {
 import type { KeyBundle } from '@finora/data/crypto';
 import type { Remote, RemoteRecord } from '@finora/data/sync';
 import type { CloudConfig } from './config.ts';
-import type { Announcement, CloudUser, Profile, Ticket, TicketMessage, TicketStatus, Plan, UserStatus } from './types.ts';
+import type { Announcement, CloudUser, Feedback, Invite, Profile, Ticket, TicketMessage, TicketStatus, Plan, UserStatus } from './types.ts';
 
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : Date.now());
 const EMAIL_KEY = 'finora.emailForSignIn';
@@ -166,6 +166,12 @@ export function createCloud(cfg: CloudConfig) {
       await updateDoc(doc(db, 'tickets', id), { updatedAt: serverTimestamp(), ...(from === 'admin' ? { status: 'answered' } : { status: 'open' }) });
     },
 
+    // ── Pilot feedback ──
+    async sendFeedback(f: { rating: number; text: string; screen: string; lang: string; version: string }) {
+      const u = me();
+      await addDoc(collection(db, 'feedback'), { uid: u.uid, email: u.email ?? '', ...f, createdAt: serverTimestamp() });
+    },
+
     // ── Announcements ──
     async announcements(all = false): Promise<Announcement[]> {
       const q = all ? query(collection(db, 'announcements'), orderBy('createdAt', 'desc'), limit(50))
@@ -192,6 +198,22 @@ export function createCloud(cfg: CloudConfig) {
       addAnnouncement: (text: string, lang: Announcement['lang']) => addDoc(collection(db, 'announcements'), { text, lang, active: true, createdAt: serverTimestamp() }).then(() => undefined),
       setAnnouncementActive: (id: string, active: boolean) => updateDoc(doc(db, 'announcements', id), { active }),
       deleteAnnouncement: (id: string) => deleteDoc(doc(db, 'announcements', id)),
+      async invites(): Promise<Invite[]> {
+        const s = await getDocs(query(collection(db, 'invites'), limit(500)));
+        return s.docs.map((d) => ({ email: d.id, note: d.data().note, addedAt: ms(d.data().addedAt) })).sort((a, b) => b.addedAt - a.addedAt);
+      },
+      addInvite: (email: string, note: string) => setDoc(doc(db, 'invites', email.trim().toLowerCase()), { addedAt: serverTimestamp(), ...(note.trim() ? { note: note.trim() } : {}) }),
+      removeInvite: (email: string) => deleteDoc(doc(db, 'invites', email)),
+      async inviteOnly(): Promise<boolean> {
+        const s = await getDoc(doc(db, 'config', 'access'));
+        return !s.exists() || s.data().inviteOnly !== false;
+      },
+      setInviteOnly: (inviteOnly: boolean) => setDoc(doc(db, 'config', 'access'), { inviteOnly }),
+      async feedback(): Promise<Feedback[]> {
+        const s = await getDocs(query(collection(db, 'feedback'), orderBy('createdAt', 'desc'), limit(300)));
+        return s.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, email: x.email, rating: x.rating, text: x.text, screen: x.screen, lang: x.lang, version: x.version, createdAt: ms(x.createdAt) }; });
+      },
+      deleteFeedback: (id: string) => deleteDoc(doc(db, 'feedback', id)),
     },
   };
   return cloud;

@@ -8,7 +8,7 @@ import { rowName, useData } from '../../app/data.tsx';
 import { Field, Status } from '../../ui/Field.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 
-const VERSION = '0.6.0';
+import { APP_VERSION as VERSION } from '../../lib/version.ts';
 
 export function Settings() {
   const { t } = useSettings();

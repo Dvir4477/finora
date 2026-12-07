@@ -28,6 +28,8 @@ interface CloudCtx {
   profile: Profile | null;
   isAdmin: boolean;
   vault: VaultState;
+  /** 'notInvited': signed in, but the pilot list doesn't include this e-mail (or it isn't verified yet). */
+  access: 'unknown' | 'ok' | 'notInvited';
   sync: { status: SyncStatus; lastAt?: number; error?: string };
   announcements: Announcement[];
   magicLinkNeedsEmail: boolean;
@@ -45,7 +47,7 @@ interface CloudCtx {
 
 const Ctx = createContext<CloudCtx | null>(null);
 const OFF: CloudCtx = {
-  enabled: false, apple: false, cloud: null, user: null, profile: null, isAdmin: false, vault: 'loading', sync: { status: 'off' }, announcements: [],
+  enabled: false, apple: false, cloud: null, user: null, profile: null, isAdmin: false, vault: 'loading', access: 'unknown', sync: { status: 'off' }, announcements: [],
   magicLinkNeedsEmail: false,
   completeMagicLink: async () => {}, setupVault: async () => '', unlock: async () => {}, recover: async () => {}, syncNow: async () => {},
   signOut: async () => {}, takeOverDevice: async () => {}, deleteAccount: async () => {}, refreshProfile: async () => {},
@@ -68,6 +70,7 @@ function CloudOn({ store, backend, wipeLocal, children }: { store: Store; backen
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [vault, setVault] = useState<VaultState>('loading');
+  const [access, setAccess] = useState<CloudCtx['access']>('unknown');
   const [bundle, setBundle] = useState<KeyBundle | null>(null);
   const [key, setKey] = useState<CryptoKey | null>(null);
   const [sync, setSync] = useState<CloudCtx['sync']>({ status: 'off' });
@@ -94,13 +97,19 @@ function CloudOn({ store, backend, wipeLocal, children }: { store: Store; backen
   // Signed in: profile, admin flag, key bundle, device ownership.
   useEffect(() => {
     if (!cloud || user === undefined) return;
-    if (!user) { setProfile(null); setIsAdmin(false); setVault('loading'); setKey(null); setBundle(null); setSync({ status: 'off' }); return; }
+    if (!user) { setAccess('unknown'); setProfile(null); setIsAdmin(false); setVault('loading'); setKey(null); setBundle(null); setSync({ status: 'off' }); return; }
     let alive = true;
     void (async () => {
       try {
-        const [p, admin, b] = await Promise.all([cloud.touchProfile(langRef.current), cloud.isAdmin(), cloud.getKeyBundle()]);
+        let p: Profile;
+        try { p = await cloud.touchProfile(langRef.current); }
+        catch (e) {
+          if (String((e as { code?: string }).code ?? '').includes('permission-denied')) { if (alive) setAccess('notInvited'); return; }
+          throw e;
+        }
+        const [admin, b] = await Promise.all([cloud.isAdmin(), cloud.getKeyBundle()]);
         if (!alive) return;
-        setProfile(p); setIsAdmin(admin); setBundle(b);
+        setAccess('ok'); setProfile(p); setIsAdmin(admin); setBundle(b);
         cloud.announcements().then((a) => alive && setAnnouncements(a)).catch(() => {});
         const owner = localOwner.get();
         if (owner && owner !== user.uid) { setVault('otherOwner'); return; }
@@ -146,7 +155,7 @@ function CloudOn({ store, backend, wipeLocal, children }: { store: Store; backen
   const keep = async (uid: string, k: CryptoKey) => { await deviceKeys.put(uid, k); localOwner.set(uid); setKey(k); setVault('unlocked'); };
 
   const value: CloudCtx = {
-    enabled: true, apple: cloudConfig!.apple, cloud, user, profile, isAdmin, vault, sync, announcements, magicLinkNeedsEmail,
+    enabled: true, apple: cloudConfig!.apple, cloud, user, profile, isAdmin, vault, access, sync, announcements, magicLinkNeedsEmail,
     async completeMagicLink(email) { if (!cloud) return; await cloud.completeMagicLink(email); setNeedEmail(false); },
     async setupVault(passphrase) {
       if (!cloud || !user) throw new Error('not ready');

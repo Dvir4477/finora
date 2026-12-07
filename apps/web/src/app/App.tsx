@@ -14,6 +14,7 @@ import { LegalPage } from '../features/legal/Legal.tsx';
 import { Account } from '../features/account/Account.tsx';
 import { Admin } from '../features/admin/Admin.tsx';
 import { useCloud } from '../cloud/CloudProvider.tsx';
+import { FeedbackButton } from '../features/feedback/Feedback.tsx';
 
 export type ScreenId =
   | 'dashboard' | 'transactions' | 'budget' | 'recurring' | 'accounts' | 'cards'
@@ -140,6 +141,7 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
       </main>
 
       <MobileNav screen={screen} />
+      <FeedbackButton screen={screen} />
       <UpdateBanner />
     </div>
   );

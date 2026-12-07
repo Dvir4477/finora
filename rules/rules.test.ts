@@ -32,12 +32,42 @@ beforeEach(async () => {
   });
 });
 
-test('profiles: a new user creates only an active free profile', async () => {
-  await assertSucceeds(setDoc(doc(db('newbie'), 'users/newbie'), newProfile()));
-  await env.clearFirestore();
-  await assertFails(setDoc(doc(db('newbie'), 'users/newbie'), { ...newProfile(), plan: 'premium' }));
-  await assertFails(setDoc(doc(db('newbie'), 'users/newbie'), { ...newProfile(), status: 'blocked', isAdmin: true }));
-  await assertFails(setDoc(doc(db('newbie'), 'users/someoneElse'), newProfile()));
+const invitedTok = { email: 'Newbie@X.com', email_verified: true };
+const seed = (fn: (f: Firestore) => Promise<unknown>) => env.withSecurityRulesDisabled(async (ctx) => { await fn(ctx.firestore() as unknown as Firestore); });
+
+test('profiles: an invited user creates only an active free profile', async () => {
+  await seed((f) => setDoc(doc(f, 'invites/newbie@x.com'), { addedAt: 1 }));
+  await assertFails(setDoc(doc(db('newbie', invitedTok), 'users/newbie'), { ...newProfile(), plan: 'premium' }));
+  await assertFails(setDoc(doc(db('newbie', invitedTok), 'users/newbie'), { ...newProfile(), status: 'blocked', isAdmin: true }));
+  await assertFails(setDoc(doc(db('newbie', invitedTok), 'users/someoneElse'), newProfile()));
+  await assertSucceeds(setDoc(doc(db('newbie', invitedTok), 'users/newbie'), newProfile()));
+});
+
+test('pilot: without an invite (or with an unverified e-mail) no profile can be created', async () => {
+  await assertFails(setDoc(doc(db('stranger', { email: 'stranger@x.com', email_verified: true }), 'users/stranger'), newProfile()));
+  await seed((f) => setDoc(doc(f, 'invites/newbie@x.com'), { addedAt: 1 }));
+  await assertFails(setDoc(doc(db('fake', { email: 'newbie@x.com', email_verified: false }), 'users/fake'), newProfile()));
+  // Admin opens sign-ups: now anyone may join.
+  await assertSucceeds(setDoc(doc(db('boss'), 'config/access'), { inviteOnly: false }));
+  await assertSucceeds(setDoc(doc(db('stranger', { email: 'stranger@x.com', email_verified: true }), 'users/stranger'), newProfile()));
+});
+
+test('pilot: only admins manage invites and the access switch', async () => {
+  await assertFails(setDoc(doc(db('alice'), 'invites/friend@x.com'), { addedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db('alice'), 'config/access'), { inviteOnly: false }));
+  await assertSucceeds(setDoc(doc(db('boss'), 'invites/friend@x.com'), { addedAt: serverTimestamp(), note: 'Shira' }));
+  await assertFails(setDoc(doc(db('boss'), 'invites/Not-Lower@x.com'), { addedAt: serverTimestamp() }));
+  await assertFails(getDocs(collection(db('alice'), 'invites')));
+  await assertSucceeds(getDoc(doc(db('friend', { email: 'friend@x.com', email_verified: true }), 'invites/friend@x.com')));
+});
+
+test('feedback: users send their own, only admins read it', async () => {
+  const fb = (uid: string, rating: number) => ({ uid, email: 'a@x.com', rating, text: 'nice', screen: 'dashboard', lang: 'he', version: '0.8.0', createdAt: serverTimestamp() });
+  await assertSucceeds(addDoc(collection(db('alice'), 'feedback'), fb('alice', 5)));
+  await assertFails(addDoc(collection(db('alice'), 'feedback'), fb('bob', 5)));
+  await assertFails(addDoc(collection(db('alice'), 'feedback'), fb('alice', 9)));
+  await assertFails(getDocs(collection(db('alice'), 'feedback')));
+  await assertSucceeds(getDocs(collection(db('boss'), 'feedback')));
 });
 
 test('profiles: users cannot upgrade or unblock themselves, or read others', async () => {

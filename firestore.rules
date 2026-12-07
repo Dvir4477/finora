@@ -14,6 +14,16 @@ service cloud.firestore {
     function activeUser(uid) { return exists(/databases/$(database)/documents/users/$(uid)) && profile(uid).status == 'active'; }
     function onlyChanges(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
     function str(v, max) { return v is string && v.size() <= max; }
+    // Private pilot: new profiles need an invite for their (verified) e-mail, unless an admin
+    // turns invite-only off. A missing config doc counts as invite-only (safe default).
+    function inviteOnly() {
+      return !exists(/databases/$(database)/documents/config/access)
+        || get(/databases/$(database)/documents/config/access).data.inviteOnly != false;
+    }
+    function invited() {
+      return verified() && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()));
+    }
 
     // Admin list: managed only by hand in the Firebase console. Nobody can grant themselves admin.
     match /admins/{uid} {
@@ -26,7 +36,7 @@ service cloud.firestore {
       allow get: if isMe(uid) || isAdmin();
       allow list: if isAdmin();
       // First sign-in: the user creates their own profile, always as an active free account.
-      allow create: if isMe(uid)
+      allow create: if isMe(uid) && (isAdmin() || !inviteOnly() || invited())
         && request.resource.data.keys().hasOnly(['email', 'createdAt', 'lastSeenAt', 'lang', 'region', 'timeZone', 'providers', 'plan', 'status'])
         && request.resource.data.plan == 'free' && request.resource.data.status == 'active'
         && request.resource.data.createdAt == request.time && str(request.resource.data.email, 320);
@@ -55,6 +65,32 @@ service cloud.firestore {
           && str(request.resource.data.blob, 200000) && request.resource.data.at == request.time;
         allow delete: if isMe(uid);
       }
+    }
+
+    match /config/access {
+      allow read: if signedIn();
+      allow write: if isAdmin() && request.resource.data.keys().hasOnly(['inviteOnly']) && request.resource.data.inviteOnly is bool;
+    }
+
+    match /invites/{email} {
+      // A user may check whether their own address is invited; admins manage the list.
+      allow get: if isAdmin() || (verified() && request.auth.token.email.lower() == email);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && email == email.lower() && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && request.resource.data.keys().hasOnly(['addedAt', 'note']) && request.resource.data.addedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Pilot feedback: a user sends their own, only admins read it.
+    match /feedback/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'rating', 'text', 'screen', 'lang', 'version', 'createdAt'])
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && str(request.resource.data.text, 4000) && str(request.resource.data.screen, 40) && str(request.resource.data.version, 20)
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if false;
     }
 
     match /announcements/{id} {

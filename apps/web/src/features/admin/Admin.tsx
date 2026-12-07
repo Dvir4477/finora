@@ -8,14 +8,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useSettings } from '../../app/settings.tsx';
 import { useCloud } from '../../cloud/CloudProvider.tsx';
-import { errorKey, type Announcement, type Plan, type Profile, type Ticket, type TicketStatus } from '../../cloud/types.ts';
+import { errorKey, type Announcement, type Feedback, type Invite, type Plan, type Profile, type Ticket, type TicketStatus } from '../../cloud/types.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Field, Status } from '../../ui/Field.tsx';
 import { Sparkline } from '../../ui/motion.tsx';
 import { Thread } from '../account/Account.tsx';
 
 const DAY = 86_400_000;
-type Tab = 'overview' | 'users' | 'support' | 'announcements';
+type Tab = 'overview' | 'users' | 'invites' | 'feedback' | 'support' | 'announcements';
 
 export function Admin() {
   const { t } = useSettings();
@@ -29,7 +29,7 @@ export function Admin() {
   if (!c.enabled || !c.user || !c.isAdmin) {
     return <section className="card p-6" role="alert"><h2 className="text-lg font-semibold">{t('admin.noAccess')}</h2><p className="mt-1 text-sm text-muted">{t('admin.noAccessBody')}</p></section>;
   }
-  const tabs: Tab[] = ['overview', 'users', 'support', 'announcements'];
+  const tabs: Tab[] = ['overview', 'users', 'invites', 'feedback', 'support', 'announcements'];
   return (
     <div className="flex flex-col gap-5">
       <div role="tablist" aria-label={t('nav.admin')} className="flex gap-1 overflow-x-auto rounded-xl bg-track p-1">
@@ -41,6 +41,8 @@ export function Admin() {
       {error && <p role="alert" className="text-sm text-neg">{error}</p>}
       {tab === 'overview' && <Overview users={users} />}
       {tab === 'users' && <Users users={users} onChange={reload} />}
+      {tab === 'invites' && <Invites />}
+      {tab === 'feedback' && <FeedbackList />}
       {tab === 'support' && <Support />}
       {tab === 'announcements' && <Announcements />}
     </div>
@@ -242,6 +244,79 @@ function Announcements() {
             <span className={`min-w-0 flex-1 ${a.active ? '' : 'text-muted line-through'}`}>{a.text}</span>
             <Button kind="secondary" className="h-9" onClick={() => void c.cloud!.admin.setAnnouncementActive(a.id, !a.active).then(load)}>{a.active ? t('admin.hide') : t('admin.show')}</Button>
             <Button kind="ghost" className="h-9" onClick={() => void c.cloud!.admin.deleteAnnouncement(a.id).then(load)}>{t('admin.delete')}</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/* ── Pilot: invites and the invite-only switch ── */
+function Invites() {
+  const { t, lang } = useSettings();
+  const c = useCloud();
+  const [list, setList] = useState<Invite[]>([]);
+  const [only, setOnly] = useState<boolean | null>(null);
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const load = () => { c.cloud!.admin.invites().then(setList).catch(() => {}); c.cloud!.admin.inviteOnly().then(setOnly).catch(() => {}); };
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const valid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+  const fail = (e: unknown) => setMsg({ text: t(errorKey(e)), error: true });
+  return (
+    <section className="card flex flex-col gap-4 p-5" aria-labelledby="inv-title">
+      <h2 id="inv-title" className="text-lg font-semibold">{t('admin.tab.invites')} <span className="num text-sm font-normal text-muted">({list.length})</span></h2>
+      <label className="flex items-center justify-between gap-3 rounded-xl bg-track px-4 py-3 text-sm">
+        <span><span className="block font-medium">{t('pilot.inviteOnly')}</span><span className="block text-xs text-muted">{t('pilot.inviteOnlyHint')}</span></span>
+        <input type="checkbox" role="switch" className="size-5" checked={only ?? true} disabled={only === null}
+          onChange={(e) => { const v = e.target.checked; c.cloud!.admin.setInviteOnly(v).then(() => setOnly(v), fail); }} />
+      </label>
+      <form className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); c.cloud!.admin.addInvite(email, note).then(() => { setEmail(''); setNote(''); setMsg({ text: t('admin.saved') }); load(); }, fail); }}>
+        <Field label={t('acct.email')} id="inv-email"><input id="inv-email" className="input" type="email" dir="ltr" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label={t('pilot.note')} id="inv-note"><input id="inv-note" className="input" maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        <Button type="submit" disabled={!valid}>{t('pilot.invite')}</Button>
+      </form>
+      <Status msg={msg} />
+      <ul className="flex flex-col divide-y divide-line">
+        {list.map((i) => (
+          <li key={i.email} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <span className="min-w-0 flex-1 truncate" dir="ltr">{i.email}</span>
+            {i.note && <span className="text-muted">{i.note}</span>}
+            <span className="num text-xs text-muted">{new Date(i.addedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB')}</span>
+            <Button kind="ghost" className="h-9" aria-label={`${t('admin.delete')} ${i.email}`} onClick={() => c.cloud!.admin.removeInvite(i.email).then(load, fail)}>{t('admin.delete')}</Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted">{t('pilot.howTo')}</p>
+    </section>
+  );
+}
+
+/* ── Pilot feedback ── */
+function FeedbackList() {
+  const { t, lang } = useSettings();
+  const c = useCloud();
+  const [list, setList] = useState<Feedback[] | null>(null);
+  const load = () => c.cloud!.admin.feedback().then(setList).catch(() => setList([]));
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const avg = list?.length ? list.reduce((a, f) => a + f.rating, 0) / list.length : 0;
+  return (
+    <section className="card flex flex-col gap-4 p-5" aria-labelledby="fbl-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="fbl-title" className="text-lg font-semibold">{t('admin.tab.feedback')} <span className="num text-sm font-normal text-muted">({list?.length ?? 0})</span></h2>
+        {list && list.length > 0 && <p className="text-sm">{t('fb.average')} <span className="num font-bold">{avg.toFixed(1)}</span> <span className="text-amber-400" aria-hidden="true">★</span></p>}
+      </div>
+      {list?.length === 0 && <p className="text-sm text-muted">{t('fb.none')}</p>}
+      <ul className="flex flex-col gap-3">
+        {(list ?? []).map((f) => (
+          <li key={f.id} className="rounded-xl border border-line p-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <span className="text-base text-amber-400" aria-label={t('fb.stars', { count: f.rating })}>{'★'.repeat(f.rating)}<span className="text-muted">{'★'.repeat(5 - f.rating)}</span></span>
+              <span dir="ltr">{f.email}</span>·<span>{t(f.screen === 'more' ? 'mnav.more' : ['privacy', 'terms', 'accessibility'].includes(f.screen) ? `legal.${f.screen}` : `nav.${f.screen}`)}</span>·<span className="num">v{f.version}</span>·<span className="num">{new Date(f.createdAt).toLocaleString(lang === 'he' ? 'he-IL' : 'en-GB')}</span>
+            </div>
+            {f.text && <p className="mt-2 whitespace-pre-wrap text-sm">{f.text}</p>}
+            <Button kind="ghost" className="mt-1 h-8" onClick={() => void c.cloud!.admin.deleteFeedback(f.id).then(load)}>{t('admin.delete')}</Button>
           </li>
         ))}
       </ul>

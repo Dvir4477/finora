@@ -12,7 +12,8 @@
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "e2e": "playwright test",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-finora \"tsx --test rules/rules.test.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-finora \"tsx --test rules/rules.test.ts\"",
+    "build:firebase": "npm run build -w @finora/web -- --mode firebase --outDir dist-firebase"
   },
   "engines": {
     "node": ">=22"

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.8.0 — 2026-12-07
+- Pilot site with accounts on its own address: getfinora.web.app (Firebase Hosting, project `getfinora`, Firestore in eur3). The github.io site stays local-only.
+- Invite-only sign-ups: admins manage invites and an on/off switch in the admin panel; rules require a verified e-mail on the invite list (tested).
+- In-app feedback button for testers (1–5 stars, text, screen, version; no financial data) and a Feedback tab for admins with the average rating.
+- Security headers on Firebase Hosting (CSP, HSTS, nosniff, referrer and permissions policy).
+- CI deploys hosting, rules and indexes to Firebase when the FIREBASE_SERVICE_ACCOUNT secret exists.
+
 ## 0.7.0 — 2026-12-07
 - Accounts (switched on only when the build has a Firebase config): e-mail + password with e-mail verification and reset, Google, e-mail magic link, Apple (behind a flag until an Apple Developer account exists).
 - End-to-end encrypted sync: a random AES-256 data key per user, wrapped by an encryption passphrase (PBKDF2-SHA256, 600k) and by a one-time recovery code. Rows are encrypted on the device with the record id as associated data; last-write-wins per row; no echo of pulled rows. The server and admins only ever see ciphertext.

@@ -18,6 +18,10 @@ export function Account() {
   if (c.user === undefined || !c.cloud) return <section className="card p-6" role="status" aria-busy="true">{t('acct.loading')}</section>;
   if (c.magicLinkNeedsEmail) return <MagicLinkEmail />;
   if (!c.user) return <SignIn />;
+  const unverified = c.user.providers.includes('password') && !c.user.emailVerified;
+  if (c.access === 'notInvited' && !unverified) return <NotInvited />;
+  if (c.access === 'unknown' && !unverified) return <section className="card p-6" role="status" aria-busy="true">{t('acct.loading')}</section>;
+  if (unverified) return <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0"><Profile /></div>;
   return (
     <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
       <Profile />
@@ -116,6 +120,20 @@ function MagicLinkEmail() {
       <Button type="submit" disabled={!email}>{t('acct.submit.signin')}</Button>
       <Status msg={msg} />
     </form>
+  );
+}
+
+/** Private pilot: signed in, but this e-mail is not on the invite list yet. */
+function NotInvited() {
+  const { t } = useSettings();
+  const c = useCloud();
+  return (
+    <section className="card rise mx-auto flex w-full max-w-md flex-col gap-4 p-6 text-center" role="alert">
+      <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-track text-accent"><Icon name="shield" size={24} /></span>
+      <h2 className="text-xl font-bold">{t('pilot.closedTitle')}</h2>
+      <p className="text-sm text-muted">{t('pilot.closedBody', { email: c.user?.email ?? '' })}</p>
+      <Button kind="secondary" onClick={() => void c.signOut(false)}>{t('acct.signOut')}</Button>
+    </section>
   );
 }
 
