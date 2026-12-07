@@ -38,6 +38,8 @@ select.input { padding-inline-end: 28px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Mobile: keep focused and scrolled-to elements clear of the fixed bottom bar (WCAG 2.4.11). */
+@media (max-width: 767px) { html { scroll-padding-bottom: 104px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .card-hover:hover { transform: none; } }
 
 /* ---------- Motion (all switched off by prefers-reduced-motion above) ---------- */
