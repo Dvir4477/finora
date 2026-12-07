@@ -41,16 +41,20 @@ await rich.addTransaction({ type: 'expense', amountMinor: 120000, txDate: today,
 await rich.addTransaction({ type: 'expense', amountMinor: 41000, txDate: today, categoryId: 'dining', accountId: 'checking', cardId: visa.id });
 await rich.addRecurringRule({ type: 'expense', amountMinor: 450000, categoryId: 'home', accountId: 'checking', description: 'Rent', frequency: 'monthly', startDate: `${today.slice(0, 7)}-01` }, today);
 await rich.setBudget('dining', 60000);
+const savings = await rich.addAccount({ name: 'Savings', type: 'savings', openingBalanceMinor: 0, openingDate: today });
+await rich.addTransfer({ fromAccountId: 'checking', toAccountId: savings.id, amountMinor: 200000, date: today });
 await rich.setBudget('home', 450000);
 const richSnap: Snapshot = { categories: await rich.categories(), accounts: await rich.accounts(), transactions: await rich.transactions(),
   cards: await rich.cards(), recurringRules: await rich.recurringRules(), budgets: await rich.budgets(), lastBackupAt: new Date().toISOString() };
 
+let lastHtml = '';
 function render(lang: 'he' | 'en', theme: 'dark' | 'light', data: Snapshot, screen: ScreenId) {
   const html = renderToString(
     <SettingsProvider initialLang={lang} initialTheme={theme}>
       <DataProvider store={data === richSnap ? rich : store} initial={data}><App initialScreen={screen} /></DataProvider>
     </SettingsProvider>,
   );
+  lastHtml = html;
   const text = html.replace(/<[^>]+>/g, ' ');
   assert.ok(!/\b(nav|top|hero|kpi|planned|footer|tx|err|dash|cat|acc|mnav)\.[a-zA-Z.]+/.test(text), `${lang} ${screen}: untranslated key in output`);
   return text;
@@ -125,6 +129,20 @@ for (const lang of ['he', 'en'] as const) {
     assert.match(budPage, /5,100\.00/); // total budget 600 + 4,500
     // Rent is fixed: it never gets a projected overrun (the old bug projected ₪18,750 on the 6th).
     assert.doesNotMatch(budPage, lang === 'he' ? /בית וחשבונות[^ש]*בקצב הזה/ : /Home & bills[^S]*At this pace/);
+
+    // Transfer shows as a labelled pair; income/expense rows have an edit button
+    assert.match(render(lang, theme, richSnap, 'transactions'), lang === 'he' ? /העברה אל Savings/ : /Transfer to Savings/);
+    assert.match(lastHtml, lang === 'he' ? /aria-label="עריכת התנועה/ : /aria-label="Edit transaction/);
+
+    // Settings: categories and legal links; legal pages render as drafts
+    const setPage = render(lang, theme, richSnap, 'settings');
+    assert.match(lastHtml, lang === 'he' ? /value="מזון וסופר"/ : /value="Groceries"/);
+    assert.match(setPage, lang === 'he' ? /הצהרת נגישות/ : /Accessibility statement/);
+    for (const doc of ['privacy', 'terms', 'accessibility'] as const) {
+      assert.match(render(lang, theme, richSnap, doc), lang === 'he' ? /טיוטה/ : /Draft/);
+    }
+    // Import wizard is offered on the Import & export screen
+    assert.match(render(lang, theme, richSnap, 'importExport'), lang === 'he' ? /ייבוא מקובץ בנק או כרטיס/ : /Import a bank or card file/);
 
     // Backup screen and mobile More menu
     assert.match(render(lang, theme, richSnap, 'importExport'), lang === 'he' ? /הורדת קובץ גיבוי/ : /Download backup file/);

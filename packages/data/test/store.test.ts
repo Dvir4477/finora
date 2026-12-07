@@ -289,3 +289,56 @@ test('a bad file is rejected before anything is replaced', async () => {
   }
   assert.equal((await store.transactions()).length, 1);
 });
+
+// ---------- edit, transfers, categories ----------
+test('edit a transaction: amount, date, category, description, account', async () => {
+  const store = await fresh();
+  const t = await store.addTransaction({ ...expense, amountMinor: 1850 });
+  await store.updateTransaction(t.id, { amountMinor: 2200, txDate: '2026-12-04', categoryId: 'groceries', description: ' מאפייה ', accountId: 'cash' });
+  const [e] = await store.transactions();
+  assert.deepEqual([e.amountMinor, e.txDate, e.chargeDate, e.categoryId, e.description, e.accountId, e.rev], [-2200, '2026-12-04', '2026-12-04', 'groceries', 'מאפייה', 'cash', 2]);
+  await assert.rejects(store.updateTransaction(t.id, { categoryId: 'salary' }), ValidationError);
+});
+
+test('editing a card purchase date moves its charge date; installments edit as a plan', async () => {
+  const { store, card } = await withCard(10);
+  const p = await store.addTransaction({ ...expense, amountMinor: 5000, txDate: '2026-12-03', cardId: card.id });
+  await store.updateTransaction(p.id, { txDate: '2026-12-12' });
+  assert.equal((await store.transactions()).find((x) => x.id === p.id)?.chargeDate, '2027-01-10');
+  await assert.rejects(store.updateTransaction(p.id, { accountId: 'cash' }), ValidationError);
+  const first = await store.addTransaction({ ...expense, amountMinor: 90000, txDate: '2026-12-03', cardId: card.id, installments: 3 });
+  await assert.rejects(store.updateTransaction(first.id, { amountMinor: 1000 }), ValidationError);
+  await store.updateTransaction(first.id, { categoryId: 'shopping', description: 'ספה' });
+  const plan = (await store.transactions()).filter((x) => x.installmentPlanId === first.installmentPlanId);
+  assert.ok(plan.length === 3 && plan.every((x) => x.categoryId === 'shopping' && x.description === 'ספה'));
+});
+
+test('transfer between accounts: two legs, not income or expense, deleted together', async () => {
+  const store = await fresh();
+  const sav = await store.addAccount({ name: 'חיסכון', type: 'savings', openingBalanceMinor: 0, openingDate: '2026-12-01' });
+  await assert.rejects(store.addTransfer({ fromAccountId: 'checking', toAccountId: 'checking', amountMinor: 1, date: '2026-12-05' }), ValidationError);
+  const [out, inn] = await store.addTransfer({ fromAccountId: 'checking', toAccountId: sav.id, amountMinor: 200000, date: '2026-12-05', description: 'לקרן חירום' });
+  assert.deepEqual([out.amountMinor, inn.amountMinor, out.transferGroupId === inn.transferGroupId], [-200000, 200000, true]);
+  const txs = await store.transactions();
+  const totals = periodTotals(txs, { from: '2026-12-01', to: '2026-12-31', baseCurrency: 'ILS' });
+  assert.deepEqual([totals.incomeMinor, totals.expensesMinor], [0, 0]);
+  assert.equal(accountBalance(0, txs, sav.id, '2026-12-31', '2026-12-01'), 200000);
+  assert.equal(await store.deleteTransactions([out.id]), 2);
+  await assert.rejects(store.updateTransaction(inn.id, { amountMinor: 5 }), ValidationError);
+});
+
+test('categories: add, rename built-in, recolor, delete only when unused', async () => {
+  const store = await fresh();
+  const pets = await store.addCategory({ name: 'חיות מחמד', kind: 'expense', color: '#A855F7' });
+  await assert.rejects(store.addCategory({ name: 'x', kind: 'expense', color: 'red' }), ValidationError);
+  await store.updateCategory('groceries', { name: 'סופרמרקט', color: '#00AA55' });
+  const g = (await store.categories()).find((c) => c.id === 'groceries')!;
+  assert.deepEqual([g.name, g.nameKey, g.color], ['סופרמרקט', undefined, '#00AA55']);
+  await store.addTransaction({ ...expense, categoryId: pets.id });
+  const field = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as ValidationError).field; } };
+  assert.equal(await field(store.deleteCategory(pets.id)), 'categoryInUse');
+  await store.deleteCategory('health');
+  assert.ok(!(await store.categories()).some((c) => c.id === 'health'));
+  await store.deleteCategory('otherIncome');
+  assert.equal(await field(store.deleteCategory('salary')), 'lastCategory');
+});

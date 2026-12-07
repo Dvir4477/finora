@@ -9,10 +9,13 @@ import { Cards } from '../features/cards/Cards.tsx';
 import { Recurring } from '../features/recurring/Recurring.tsx';
 import { Budget } from '../features/budget/Budget.tsx';
 import { ImportExport } from '../features/importExport/ImportExport.tsx';
+import { Settings } from '../features/settings/Settings.tsx';
+import { LegalPage } from '../features/legal/Legal.tsx';
 
 export type ScreenId =
   | 'dashboard' | 'transactions' | 'budget' | 'recurring' | 'accounts' | 'cards'
-  | 'goals' | 'loans' | 'forecast' | 'simulators' | 'networth' | 'reports' | 'importExport' | 'settings' | 'more';
+  | 'goals' | 'loans' | 'forecast' | 'simulators' | 'networth' | 'reports' | 'importExport' | 'settings' | 'more'
+  | 'privacy' | 'terms' | 'accessibility';
 
 interface NavItem { id: ScreenId; phase: number }
 interface NavGroup { group: string; items: NavItem[] }
@@ -27,7 +30,7 @@ export const NAV: NavGroup[] = [
   { group: 'nav.group.settings', items: [{ id: 'importExport', phase: 1 }, { id: 'settings', phase: 1 }] },
 ];
 
-const ALL: NavItem[] = [...NAV.flatMap((g) => g.items), { id: 'more', phase: 1 }];
+const ALL: NavItem[] = [...NAV.flatMap((g) => g.items), ...(['more', 'privacy', 'terms', 'accessibility'] as const).map((id) => ({ id, phase: 1 }))];
 const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
   dashboard: () => <Dashboard />,
   transactions: () => <Transactions />,
@@ -37,6 +40,10 @@ const SCREENS: Partial<Record<ScreenId, () => ReactNode>> = {
   budget: () => <Budget />,
   importExport: () => <ImportExport />,
   more: () => <MoreMenu />,
+  settings: () => <Settings />,
+  privacy: () => <LegalPage doc="privacy" />,
+  terms: () => <LegalPage doc="terms" />,
+  accessibility: () => <LegalPage doc="accessibility" />,
 };
 
 /** Screen from the address (#/transactions), so refresh and the back button work. */
@@ -58,7 +65,8 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
 
   const phase = ALL.find((i) => i.id === screen)?.phase ?? 1;
   const render = SCREENS[screen];
-  const title = screen === 'dashboard' ? t('top.greeting') : screen === 'more' ? t('mnav.more') : t(`nav.${screen}`);
+  const title = screen === 'dashboard' ? t('top.greeting') : screen === 'more' ? t('mnav.more')
+    : screen === 'privacy' || screen === 'terms' || screen === 'accessibility' ? t(`legal.${screen}`) : t(`nav.${screen}`);
 
   return (
     <div className="flex min-h-screen flex-wrap bg-bg text-fg">

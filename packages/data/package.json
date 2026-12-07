@@ -1,11 +1,12 @@
 {
   "name": "@finora/data",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/store.ts",
-    "./dexie": "./src/dexie.ts"
+    "./dexie": "./src/dexie.ts",
+    "./import": "./src/import.ts"
   },
   "scripts": {
     "test": "tsx --test test/*.test.ts",

@@ -25,6 +25,8 @@ export class FinoraDB extends Dexie {
       recurringRules: 'id',
       budgets: 'id',
     });
+    // v4 (0.6.0): import batches, so a whole import can be undone.
+    this.version(4).stores({ importBatches: 'id, createdAt' });
   }
 }
 

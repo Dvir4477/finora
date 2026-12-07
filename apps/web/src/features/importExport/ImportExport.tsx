@@ -10,6 +10,7 @@ import { LANGUAGES } from '../../i18n/index.ts';
 import { todayLocal } from '../../lib/today.ts';
 import { download, transactionsCsv } from '../../lib/csv.ts';
 import { Status } from '../../ui/Field.tsx';
+import { ImportWizard } from './ImportWizard.tsx';
 
 export function ImportExport() {
   const { t, lang } = useSettings();
@@ -78,8 +79,9 @@ export function ImportExport() {
         <button type="button" disabled={transactions.length === 0}
           onClick={() => download(`FINORA-transactions-${todayLocal()}.csv`, transactionsCsv(transactions, { categories, accounts, cards }, t), 'text/csv;charset=utf-8')}
           className="h-11 self-start rounded-[10px] border border-line px-5 text-sm font-semibold disabled:opacity-50">{t('io.csv')}</button>
-        <p className="text-xs text-muted">{t('io.importSoon')}</p>
       </section>
+
+      <ImportWizard />
     </div>
   );
 }

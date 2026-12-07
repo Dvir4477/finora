@@ -80,6 +80,9 @@ export interface RecurringRuleRow extends Base {
   endDate?: ISODate;
 }
 
+/** One import run, so the whole file can be undone in one step. */
+export interface ImportBatchRow extends Base { fileName: string; targetLabel: string; added: number; duplicates: number }
+
 /** Standing monthly budget for one category. id = categoryId. */
 export interface BudgetRow extends Base { categoryId: string; amountMinor: Minor }
 
@@ -95,7 +98,7 @@ export type TransactionRow = Transaction & Base & {
   importHash?: string;
 };
 
-export const TABLES = ['accounts', 'categories', 'transactions', 'settings', 'cards', 'installmentPlans', 'recurringRules', 'budgets'] as const;
+export const TABLES = ['accounts', 'categories', 'transactions', 'settings', 'cards', 'installmentPlans', 'recurringRules', 'budgets', 'importBatches'] as const;
 export type TableName = (typeof TABLES)[number];
 
 export interface Backend {
@@ -128,7 +131,15 @@ export interface NewRecurringRule {
 }
 
 export type ErrorField = 'amount' | 'date' | 'category' | 'account' | 'type' | 'name' | 'accountHasTransactions' | 'lastAccount'
-  | 'card' | 'last4' | 'billingDay' | 'installments' | 'cardHasTransactions' | 'frequency' | 'backup';
+  | 'card' | 'last4' | 'billingDay' | 'installments' | 'cardHasTransactions' | 'frequency' | 'backup'
+  | 'sameAccount' | 'color' | 'categoryInUse' | 'lastCategory' | 'notEditable' | 'import';
+
+export interface TransactionPatch { amountMinor?: Minor; txDate?: ISODate; categoryId?: string; description?: string; accountId?: string }
+export interface NewTransfer { fromAccountId: string; toAccountId: string; amountMinor: Minor; date: ISODate; description?: string }
+export interface NewCategory { name: string; kind: 'income' | 'expense'; color: string }
+/** A row ready to import. amountMinor is signed from the account's view: negative = money out. */
+export interface ImportItem { txDate: ISODate; chargeDate?: ISODate; description: string; amountMinor: Minor; categoryId: string; hash: string }
+export interface ImportTarget { accountId?: string; cardId?: string }
 export class ValidationError extends Error {
   constructor(public field: ErrorField, message: string) { super(message); }
 }
@@ -179,12 +190,14 @@ export function createStore(backend: Backend, baseCurrency = 'ILS') {
     return cat;
   }
 
-  /** Expand a selection to whole installment plans: one installment is never deleted alone. */
+  /** Expand a selection to whole installment plans and both legs of a transfer: they never go alone. */
   async function withPlanSiblings(ids: readonly string[]) {
     const all = await backend.all<TransactionRow>('transactions');
     const want = new Set(ids);
-    const plans = new Set(all.filter((r) => want.has(r.id) && r.installmentPlanId).map((r) => r.installmentPlanId!));
-    return { all, rows: all.filter((r) => want.has(r.id) || (r.installmentPlanId && plans.has(r.installmentPlanId))), plans };
+    const picked = all.filter((r) => want.has(r.id));
+    const plans = new Set(picked.filter((r) => r.installmentPlanId).map((r) => r.installmentPlanId!));
+    const groups = new Set(picked.filter((r) => r.transferGroupId).map((r) => r.transferGroupId!));
+    return { all, rows: all.filter((r) => want.has(r.id) || (r.installmentPlanId && plans.has(r.installmentPlanId)) || (r.transferGroupId && groups.has(r.transferGroupId))), plans };
   }
 
   async function setDeleted(ids: readonly string[], deleted: boolean) {
@@ -275,6 +288,159 @@ export function createStore(backend: Backend, baseCurrency = 'ILS') {
       await backend.put('transactions', [row]);
       emit();
       return row;
+    },
+
+    /**
+     * Edit a transaction. Rules: transfers and adjustments are not edited (delete and add again);
+     * an installment can change category and description only, and the change applies to the whole plan;
+     * a card purchase's charge date follows its new purchase date.
+     */
+    async updateTransaction(id: string, patch: TransactionPatch): Promise<void> {
+      const all = await backend.all<TransactionRow>('transactions');
+      const row = live(all).find((r) => r.id === id);
+      if (!row) throw field('notEditable', 'unknown transaction');
+      if (row.type !== 'income' && row.type !== 'expense') throw field('notEditable', 'only income and expenses can be edited');
+      if (row.installmentPlanId && (patch.amountMinor !== undefined || patch.txDate !== undefined || patch.accountId !== undefined)) {
+        throw field('installments', 'installments: only category and description can change');
+      }
+      const next: TransactionRow = { ...row };
+      if (patch.amountMinor !== undefined) { checkAmount(patch.amountMinor); next.amountMinor = row.type === 'expense' ? -patch.amountMinor : patch.amountMinor; }
+      if (patch.categoryId !== undefined) next.categoryId = (await category(patch.categoryId, row.type)).id;
+      if (patch.description !== undefined) next.description = patch.description.trim() || undefined;
+      const card = row.cardId ? await find<CardRow>('cards', row.cardId) : undefined;
+      if (patch.txDate !== undefined) {
+        checkDate(patch.txDate);
+        next.txDate = patch.txDate;
+        next.chargeDate = card ? nextPayday(patch.txDate, card.billingDay) : patch.txDate;
+      }
+      if (patch.accountId !== undefined && patch.accountId !== row.accountId) {
+        if (row.cardId) throw field('card', 'a card purchase stays on its card');
+        if (!(await find<AccountRow>('accounts', patch.accountId))) throw field('account', 'unknown account');
+        next.accountId = patch.accountId;
+      }
+      const siblings = row.installmentPlanId ? live(all).filter((r) => r.installmentPlanId === row.installmentPlanId && r.id !== row.id) : [];
+      await backend.put('transactions', [touch(row, next), ...siblings.map((r) => touch(r, { categoryId: next.categoryId, description: next.description }))]);
+      emit();
+    },
+
+    /** Move money between two of the user's accounts: two linked legs that sum to zero. Never income or expense. */
+    async addTransfer(input: NewTransfer): Promise<TransactionRow[]> {
+      checkAmount(input.amountMinor);
+      checkDate(input.date);
+      if (input.fromAccountId === input.toAccountId) throw field('sameAccount', 'choose two different accounts');
+      const from = await find<AccountRow>('accounts', input.fromAccountId);
+      const to = await find<AccountRow>('accounts', input.toAccountId);
+      if (!from || !to) throw field('account', 'unknown account');
+      const groupId = newId();
+      const description = input.description?.trim() || undefined;
+      const leg = (acc: AccountRow, amount: number): TransactionRow => ({ id: newId(), ...meta(), type: 'transfer', amountMinor: amount,
+        currency: acc.currency, txDate: input.date, chargeDate: input.date, accountId: acc.id, status: 'confirmed', transferGroupId: groupId, description });
+      const rows = [leg(from, -input.amountMinor), leg(to, input.amountMinor)];
+      await backend.put('transactions', rows);
+      emit();
+      return rows;
+    },
+
+    // ---------- categories ----------
+
+    async addCategory(input: NewCategory): Promise<CategoryRow> {
+      const name = input.name.trim();
+      if (!name || name.length > 40) throw field('name', 'name must be 1–40 characters');
+      if (input.kind !== 'income' && input.kind !== 'expense') throw field('type', 'kind must be income or expense');
+      if (!/^#[0-9a-f]{6}$/i.test(input.color)) throw field('color', 'color must be #RRGGBB');
+      const row: CategoryRow = { id: newId(), ...meta(), name, kind: input.kind, color: input.color };
+      await backend.put('categories', [row]);
+      emit();
+      return row;
+    },
+
+    /** Rename or recolor. Renaming a built-in category replaces its translated name with the user's own. */
+    async updateCategory(id: string, patch: { name?: string; color?: string }): Promise<void> {
+      const cat = await find<CategoryRow>('categories', id);
+      if (!cat) throw field('category', 'unknown category');
+      const next: Partial<CategoryRow> = {};
+      if (patch.name !== undefined) {
+        const name = patch.name.trim();
+        if (!name || name.length > 40) throw field('name', 'name must be 1–40 characters');
+        next.name = name; next.nameKey = undefined;
+      }
+      if (patch.color !== undefined) {
+        if (!/^#[0-9a-f]{6}$/i.test(patch.color)) throw field('color', 'color must be #RRGGBB');
+        next.color = patch.color;
+      }
+      await backend.put('categories', [touch(cat, next)]);
+      emit();
+    },
+
+    /** Only an unused category can be deleted, and each kind keeps at least one. */
+    async deleteCategory(id: string): Promise<void> {
+      const cats = live(await backend.all<CategoryRow>('categories'));
+      const cat = cats.find((c) => c.id === id);
+      if (!cat) throw field('category', 'unknown category');
+      if (cats.filter((c) => c.kind === cat.kind).length === 1) throw field('lastCategory', 'keep at least one category of each kind');
+      const used = live(await backend.all<TransactionRow>('transactions')).some((t) => t.categoryId === id)
+        || live(await backend.all<RecurringRuleRow>('recurringRules')).some((r) => r.categoryId === id)
+        || live(await backend.all<BudgetRow>('budgets')).some((b) => b.categoryId === id);
+      if (used) throw field('categoryInUse', 'category is in use');
+      await backend.put('categories', [touch(cat, { deletedAt: now() })]);
+      emit();
+    },
+
+    // ---------- import ----------
+
+    importBatches: async () => live(await backend.all<ImportBatchRow>('importBatches')).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+
+    /** Hashes of everything imported before (live rows), to skip duplicates. */
+    async importedHashes(): Promise<Set<string>> {
+      return new Set(live(await backend.all<TransactionRow>('transactions')).filter((t) => t.importHash).map((t) => t.importHash!));
+    },
+
+    /**
+     * Import rows into an account or a card. Rows already imported (same hash) are skipped.
+     * On a card: negative = purchase (charged on the billing day unless the file says otherwise), positive = refund.
+     * On an account: negative = expense, positive = income.
+     */
+    async importTransactions(items: readonly ImportItem[], target: ImportTarget, fileName: string, targetLabel: string): Promise<{ batchId: string; added: number; duplicates: number }> {
+      const card = target.cardId ? await find<CardRow>('cards', target.cardId) : undefined;
+      if (target.cardId && !card) throw field('card', 'unknown card');
+      const acc = await find<AccountRow>('accounts', card ? card.accountId : target.accountId);
+      if (!acc) throw field('account', 'unknown account');
+      const cats = new Map(live(await backend.all<CategoryRow>('categories')).map((c) => [c.id, c]));
+      const seen = await store.importedHashes();
+      const batchId = newId();
+      const rows: TransactionRow[] = [];
+      let duplicates = 0;
+      for (const it of items) {
+        if (seen.has(it.hash)) { duplicates++; continue; }
+        seen.add(it.hash);
+        checkDate(it.txDate);
+        try { assertMinor(it.amountMinor); } catch { throw field('import', 'bad amount in import'); }
+        if (it.amountMinor === 0) continue;
+        const out = it.amountMinor < 0;
+        const type: TransactionRow['type'] = out ? 'expense' : card ? 'refund' : 'income';
+        const kind = out || card ? 'expense' : 'income';
+        const cat = cats.get(it.categoryId);
+        const categoryId = cat && cat.kind === kind ? cat.id : kind === 'expense' ? 'other' : 'otherIncome';
+        rows.push({ id: newId(), ...meta(), type, amountMinor: it.amountMinor, currency: acc.currency, txDate: it.txDate,
+          chargeDate: it.chargeDate ?? (card ? nextPayday(it.txDate, card.billingDay) : it.txDate), accountId: acc.id,
+          categoryId, status: 'confirmed', cardId: card?.id, description: it.description.trim() || undefined, importBatchId: batchId, importHash: it.hash });
+      }
+      await backend.put('transactions', rows);
+      await backend.put('importBatches', [{ id: batchId, ...meta(), fileName, targetLabel, added: rows.length, duplicates } satisfies ImportBatchRow]);
+      emit();
+      return { batchId, added: rows.length, duplicates };
+    },
+
+    /** Undo a whole import: its rows are deleted (softly); the batch is marked undone. */
+    async undoImport(batchId: string): Promise<number> {
+      const batch = await find<ImportBatchRow>('importBatches', batchId);
+      if (!batch) throw field('import', 'unknown import');
+      const t = now();
+      const rows = live(await backend.all<TransactionRow>('transactions')).filter((r) => r.importBatchId === batchId);
+      await backend.put('transactions', rows.map((r) => touch(r, { deletedAt: t })));
+      await backend.put('importBatches', [touch(batch, { deletedAt: t })]);
+      emit();
+      return rows.length;
     },
 
     /** Soft delete. Deleting one installment deletes its whole plan. Returns how many rows were hidden. */

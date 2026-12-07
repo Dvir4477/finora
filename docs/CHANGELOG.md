@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.6.0 — 2026-12-07
+- Import from bank and card files: CSV (UTF-8 or Windows-1255, any separator), XLSX (built-in reader, no dependency) and HTML "xls" exports. Header row and columns guessed and editable; debit/credit or one amount column; sign and date order options; preview with duplicates, errors and editable categories; categories learned from earlier choices, then keyword rules; one-step undo per import.
+- Edit a transaction (amount, date, category, description, account); installments edit category/description for the whole plan; card purchases move their charge date with the purchase date.
+- Transfers between accounts: two linked legs, never income or expense, deleted together.
+- Categories: add, rename (built-in too), recolor, delete when unused.
+- Settings screen; legal pages (privacy, terms, accessibility statement) as drafts with placeholders for lawyer review.
+- App icons (192, 512, maskable, Apple touch) and favicon.
+- End-to-end tests in a real browser (desktop and mobile) and axe accessibility checks in Hebrew/English, dark/light, run before every release.
+- Database schema v4 (import batches).
+
 ## 0.5.0 — 2026-12-06 (design and motion)
 - Logo, one stroke icon set across sidebar, mobile bar and buttons; animated active marker in the sidebar.
 - Dashboard: income vs. expenses chart (12 months + forecast from known charges) with growing bars and a keyboard-accessible tooltip; KPIs with change vs. last month and self-drawing sparklines; savings-rate bar; "coming up" list; budget snapshot; month progress.
