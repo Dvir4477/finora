@@ -112,10 +112,10 @@ function MapAndPreview({ loaded, onBack, onDone }: { loaded: Loaded; onBack: () 
   }
 
   return (
-    <div className="pop flex flex-col gap-5">
+    <div className="pop flex min-w-0 flex-col gap-5">
       <div className="flex items-center gap-2 text-sm"><Icon name="file" size={16} className="text-muted" /><span className="font-medium">{loaded.fileName}</span></div>
       <h3 className="text-base font-semibold">{t('imp.step2')}</h3>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={t('imp.target')} id="imp-target">
           <select id="imp-target" value={target} onChange={(e) => { setTarget(e.target.value); setInvert(e.target.value.startsWith('card:')); }} className="input">
             <optgroup label={t('pay.accountsGroup')}>{accounts.map((a) => <option key={a.id} value={`acc:${a.id}`}>{rowName(a, t)}</option>)}</optgroup>

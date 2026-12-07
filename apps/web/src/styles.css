@@ -30,7 +30,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--bg); color: v
 /* Numbers: Inter with tabular digits in both languages, isolated from RTL reordering. */
 .num { font-family: "Inter", system-ui, sans-serif; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
 /* Form fields: 44px tall touch targets, one style for inputs and selects. */
-.input { height: 44px; width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line);
+.input { height: 44px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-overflow: ellipsis; border-radius: 10px; border: 1px solid var(--line);
   background: var(--bg); color: var(--fg); padding: 0 12px; font: inherit; font-size: 15px; }
 .input::placeholder { color: var(--muted); }
 .input[aria-invalid="true"] { border-color: var(--neg); }

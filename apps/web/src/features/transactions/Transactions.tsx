@@ -366,7 +366,7 @@ function EditRow({ tx, onDone }: { tx: TransactionRow; onDone: () => void }) {
 
 function Field({ label, htmlFor, className = '', children }: { label: string; htmlFor: string; className?: string; children: ReactNode }) {
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
       <label htmlFor={htmlFor} className="text-xs font-medium text-muted">{label}</label>
       {children}
     </div>
