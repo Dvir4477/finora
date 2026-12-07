@@ -36,7 +36,8 @@ service cloud.firestore {
                     || (isAdmin() && onlyChanges(['plan', 'status', 'adminNote'])
                           && request.resource.data.plan in ['free', 'premium']
                           && request.resource.data.status in ['active', 'blocked']);
-      allow delete: if isMe(uid);
+      // Blocked accounts can't wipe their profile to start over as a fresh user.
+      allow delete: if isMe(uid) && resource.data.status == 'active';
 
       // Wrapped encryption key. Admins have no access at all.
       match /vault/{doc} {
