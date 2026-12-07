@@ -13,3 +13,9 @@ Until these steps are done the site stays local-only, exactly as before.
 9. **Make yourself admin:** sign up in the app, copy your User UID from Authentication → Users, then in Firestore create collection `admins`, document id = that UID, any field (e.g. `since: 2026`). Only the console can do this; the rules block it from the app.
 
 Later: App Check (reCAPTCHA Enterprise) against bots; Cloud Functions (Blaze plan) for payments webhooks and for fully deleting blocked accounts.
+
+## Current setup (done 2026-12-07)
+- Project `getfinora`, Firestore `eur3`, Analytics and Gemini off. Pilot site: https://getfinora.web.app (CI deploys hosting + rules + indexes).
+- Deploy service account `firebase-adminsdk-fbsvc@getfinora` has: Service Usage Consumer, Firebase Hosting Admin, Firebase Rules Admin, Cloud Datastore Index Admin. Key lives only in the GitHub secret `FIREBASE_SERVICE_ACCOUNT`.
+- Because authDomain is `getfinora.web.app`, the Google OAuth web client lists `https://getfinora.web.app` as a JS origin and `https://getfinora.web.app/__/auth/handler` as a redirect URI (Google Cloud → Google Auth Platform → Clients). A custom domain later needs the same two entries plus Firebase Authorized domains.
+- First admin: `admins/<uid>` created in the console. Invites live in `invites/<lowercase email>`.
