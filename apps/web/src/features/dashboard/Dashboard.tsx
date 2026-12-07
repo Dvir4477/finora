@@ -54,7 +54,7 @@ function RealDashboard() {
       <h2 className="rise text-sm font-semibold text-muted" style={{ '--i': 1 } as CSSProperties}>{t('dash.thisMonth', { month: monthName })}</h2>
       <Kpis txs={transactions} series={series} month={from} />
       <CashflowChart series={series} />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <Rise index={6}><Upcoming /></Rise>
         <Rise index={7}><BudgetSnapshot /></Rise>
       </div>

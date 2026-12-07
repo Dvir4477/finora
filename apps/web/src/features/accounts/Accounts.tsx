@@ -46,7 +46,7 @@ export function Accounts() {
       <ul className="grid gap-4 lg:grid-cols-2">
         {b.list.map((x) => <AccountCard key={x.account.id} account={x.account} balanceMinor={x.balanceMinor} />)}
       </ul>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <AddAccount />
         <Payday />
       </div>

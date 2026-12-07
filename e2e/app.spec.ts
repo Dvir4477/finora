@@ -83,7 +83,7 @@ test('import a bank CSV, skip it the second time, undo', async ({ page }) => {
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles(file);
   await expect(page.getByRole('status').filter({ hasText: '3 תנועות לייבוא' })).toBeVisible();
   // Long column names must not stretch the page wider than the screen (found on mobile).
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= screen.width + 1)).toBe(true);
   await tap(page.getByRole('button', { name: 'ייבוא 3 תנועות' }), 'import button');
   await expect(page.getByText('יובאו 3 תנועות')).toBeVisible();
 

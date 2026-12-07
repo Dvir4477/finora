@@ -45,7 +45,7 @@ export function ImportExport() {
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
       <section className="card card-hover rise flex flex-col gap-3 p-5" aria-labelledby="io-backup">
         <h2 id="io-backup" className="text-lg font-semibold">{t('io.backupTitle')}</h2>
         <p className="text-sm text-muted">{t('io.backupBody')}</p>
