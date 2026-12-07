@@ -33,6 +33,9 @@ interface CloudCtx {
   sync: { status: SyncStatus; lastAt?: number; error?: string };
   announcements: Announcement[];
   magicLinkNeedsEmail: boolean;
+  /** Recovery code from a fresh setup, kept here (not in a screen) until the user confirms saving it. */
+  pendingRecovery: string | null;
+  ackRecovery(): void;
   completeMagicLink(email: string): Promise<void>;
   setupVault(passphrase: string): Promise<string>;
   unlock(passphrase: string): Promise<void>;
@@ -48,7 +51,7 @@ interface CloudCtx {
 const Ctx = createContext<CloudCtx | null>(null);
 const OFF: CloudCtx = {
   enabled: false, apple: false, cloud: null, user: null, profile: null, isAdmin: false, vault: 'loading', access: 'unknown', sync: { status: 'off' }, announcements: [],
-  magicLinkNeedsEmail: false,
+  magicLinkNeedsEmail: false, pendingRecovery: null, ackRecovery: () => {},
   completeMagicLink: async () => {}, setupVault: async () => '', unlock: async () => {}, recover: async () => {}, syncNow: async () => {},
   signOut: async () => {}, takeOverDevice: async () => {}, deleteAccount: async () => {}, refreshProfile: async () => {},
 };
@@ -76,6 +79,7 @@ function CloudOn({ store, backend, wipeLocal, children }: { store: Store; backen
   const [sync, setSync] = useState<CloudCtx['sync']>({ status: 'off' });
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [magicLinkNeedsEmail, setNeedEmail] = useState(false);
+  const [pendingRecovery, setPendingRecovery] = useState<string | null>(null);
   const langRef = useRef(lang); langRef.current = lang;
 
   // Load the SDK, finish an e-mail link sign-in if we were opened from one, follow the user.
@@ -155,13 +159,15 @@ function CloudOn({ store, backend, wipeLocal, children }: { store: Store; backen
   const keep = async (uid: string, k: CryptoKey) => { await deviceKeys.put(uid, k); localOwner.set(uid); setKey(k); setVault('unlocked'); };
 
   const value: CloudCtx = {
-    enabled: true, apple: cloudConfig!.apple, cloud, user, profile, isAdmin, vault, access, sync, announcements, magicLinkNeedsEmail,
+    enabled: true, apple: cloudConfig!.apple, cloud, user, profile, isAdmin, vault, access, sync, announcements, magicLinkNeedsEmail, pendingRecovery,
+    ackRecovery: () => setPendingRecovery(null),
     async completeMagicLink(email) { if (!cloud) return; await cloud.completeMagicLink(email); setNeedEmail(false); },
     async setupVault(passphrase) {
       if (!cloud || !user) throw new Error('not ready');
       const { bundle: b, key: k, recoveryCode } = await createKeyBundle(passphrase);
       await cloud.saveKeyBundle(b);
       setBundle(b);
+      setPendingRecovery(recoveryCode);
       await keep(user.uid, k);
       return recoveryCode;
     },

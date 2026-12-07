@@ -188,8 +188,7 @@ function Vault() {
   const [pass, setPass] = useState('');
   const [pass2, setPass2] = useState('');
   const [code, setCode] = useState('');
-  const [recovery, setRecovery] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const recovery = c.pendingRecovery;
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -207,13 +206,13 @@ function Vault() {
   const u = c.user!;
   const verified = !u.providers.includes('password') || u.emailVerified;
   let body;
-  if (recovery && !saved) {
+  if (recovery) {
     body = (
       <div className="flex flex-col gap-3">
         <p className="text-sm">{t('vault.codeIntro')}</p>
         <p className="num select-all rounded-xl bg-track px-4 py-3 text-center text-lg font-semibold tracking-wider" dir="ltr" aria-label={t('vault.codeLabel')}>{recovery}</p>
         <Button kind="secondary" onClick={() => void navigator.clipboard?.writeText(recovery).then(() => setMsg({ text: t('vault.copied') }))}>{t('vault.copy')}</Button>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" onChange={(e) => e.target.checked && setSaved(true)} />{t('vault.savedIt')}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" onChange={(e) => e.target.checked && c.ackRecovery()} />{t('vault.savedIt')}</label>
       </div>
     );
   } else if (!verified) {
@@ -232,7 +231,7 @@ function Vault() {
   } else if (c.vault === 'setup') {
     const strong = checkPassphrase(pass);
     body = (
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void act(async () => setRecovery(await c.setupVault(pass))); }}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void act(async () => { await c.setupVault(pass); }); }}>
         <p className="text-sm text-muted">{t('vault.setupIntro')}</p>
         <Field label={t('vault.passphrase')} id="vault-pass" hint={t('vault.passHint')}>
           <input id="vault-pass" className="input" type="password" autoComplete="new-password" dir="auto" value={pass} onChange={(e) => setPass(e.target.value)} aria-invalid={pass.length > 0 && !strong} />

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.8.2 — 2026-12-07
+- Pilot site is closed to visitors: only the sign-in screen (and legal pages) until the user is signed in, invited, active and has unlocked encryption.
+- Fix: the recovery code could disappear before the user saw it (the app opened as soon as encryption was set up). The code now lives in the cloud provider and the app stays closed until the user confirms saving it.
+
 ## 0.8.1 — 2026-12-07
 - Fix: Google sign-in popup showed the app instead of Firebase's sign-in page — the service worker's offline fallback now skips Firebase's reserved /__/ pages.
 

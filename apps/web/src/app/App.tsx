@@ -78,6 +78,12 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  // Pilot site (cloud on): nothing but sign-in until the user is signed in, invited, active and has
+  // unlocked their encryption. Legal pages stay reachable from the sign-in screen.
+  const isLegal = screen === 'privacy' || screen === 'terms' || screen === 'accessibility';
+  const allowed = !cloud.enabled || (cloud.user && cloud.access === 'ok' && cloud.vault === 'unlocked' && !cloud.pendingRecovery && cloud.profile?.status !== 'blocked');
+  if (!allowed && !isLegal) return <Gate />;
+
   const phase = ALL.find((i) => i.id === screen)?.phase ?? 1;
   const render = SCREENS[screen];
   const title = screen === 'dashboard' ? t('top.greeting') : screen === 'more' ? t('mnav.more')
@@ -192,6 +198,32 @@ function MoreMenu() {
         </section>
       ))}
     </nav>
+  );
+}
+
+/** Full-screen sign-in shown instead of the app until the user is let in (see App). */
+function Gate() {
+  const { t, lang, setLang, theme, setTheme } = useSettings();
+  return (
+    <div className="flex min-h-screen flex-col bg-bg text-fg">
+      <header className="flex items-center justify-between gap-3 px-4 py-4 md:px-8">
+        <span className="flex items-center gap-2.5">
+          <Logo />
+          <span>
+            <span className="num block text-[15px] font-bold tracking-[.12em]">FINORA</span>
+            <span className="block text-[11px] text-muted">{t('app.slogan')}</span>
+          </span>
+        </span>
+        <span className="flex gap-2">
+          <button type="button" aria-label={t('top.language')} onClick={() => setLang(lang === 'he' ? 'en' : 'he')}
+            className="num size-11 rounded-[10px] border border-line bg-card text-[13px] font-semibold">{t('top.languageShort')}</button>
+          <IconButton label={theme === 'dark' ? t('top.themeLight') : t('top.themeDark')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} icon={theme === 'dark' ? 'sun' : 'moon'} />
+        </span>
+      </header>
+      <main id="main" className="flex flex-1 flex-col justify-center px-4 pb-10 md:px-8">
+        <div className="mx-auto w-full max-w-5xl"><Account /></div>
+      </main>
+    </div>
   );
 }
 
