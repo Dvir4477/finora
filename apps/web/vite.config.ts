@@ -28,7 +28,13 @@ export default defineConfig(({ mode }) => {
             { src: 'icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
-        workbox: { navigateFallback: `${base}index.html`, globPatterns: ['**/*.{js,css,html,woff2,png,svg}'] },
+        workbox: {
+          navigateFallback: `${base}index.html`,
+          // Firebase's reserved pages (/__/auth/handler for Google sign-in, /__/auth/iframe) must reach
+          // the network — serving the cached app there opened the dashboard inside the sign-in popup.
+          navigateFallbackDenylist: [/^\/__\//],
+          globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+        },
       }),
     ],
   };

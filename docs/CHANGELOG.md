@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.8.1 — 2026-12-07
+- Fix: Google sign-in popup showed the app instead of Firebase's sign-in page — the service worker's offline fallback now skips Firebase's reserved /__/ pages.
+
 ## 0.8.0 — 2026-12-07
 - Pilot site with accounts on its own address: getfinora.web.app (Firebase Hosting, project `getfinora`, Firestore in eur3). The github.io site stays local-only.
 - Invite-only sign-ups: admins manage invites and an on/off switch in the admin panel; rules require a verified e-mail on the invite list (tested).
