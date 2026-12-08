@@ -86,7 +86,9 @@ export function App({ initialScreen }: { initialScreen?: ScreenId }) {
 
   const phase = ALL.find((i) => i.id === screen)?.phase ?? 1;
   const render = SCREENS[screen];
-  const title = screen === 'dashboard' ? t('top.greeting') : screen === 'more' ? t('mnav.more')
+  const hour = new Date().getHours();
+  const greet = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'noon' : hour >= 17 && hour < 21 ? 'evening' : 'night';
+  const title = screen === 'dashboard' ? t(`top.greeting.${greet}`) : screen === 'more' ? t('mnav.more')
     : screen === 'privacy' || screen === 'terms' || screen === 'accessibility' ? t(`legal.${screen}`) : t(`nav.${screen}`);
 
   return (

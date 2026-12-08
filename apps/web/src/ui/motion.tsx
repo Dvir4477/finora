@@ -53,7 +53,7 @@ export function Sparkline({ values, color = 'var(--accent)', height = 30 }: { va
   return (
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="w-full" style={{ height }} aria-hidden="true">
       <polygon points={area} fill={color} opacity="0.08" />
-      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="draw" />
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" className="fade-in" />
     </svg>
   );
 }

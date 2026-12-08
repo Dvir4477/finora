@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.9.0 — 2026-12-08
+- Dashboard: "Where the money went" donut with the top categories, and a recent-transactions card.
+- New default category "Housing & rent"; existing users get it once (a deleted one is never brought back).
+- KPIs compare this month so far with last month up to the same day (was: partial month vs. whole month).
+- Phones: KPI cards in two columns; the cash-flow chart shows the last 6 months so labels fit.
+- Fix: sparklines had gaps (dash animation with non-scaling strokes); they now fade in solid.
+- Greeting follows the time of day (morning / afternoon / evening / night).
+
 ## 0.8.2 — 2026-12-07
 - Pilot site is closed to visitors: only the sign-in screen (and legal pages) until the user is signed in, invited, active and has unlocked encryption.
 - Fix: the recovery code could disappear before the user saw it (the app opened as soon as encryption was set up). The code now lives in the cloud provider and the app stays closed until the user confirms saving it.

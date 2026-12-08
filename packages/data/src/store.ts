@@ -146,11 +146,13 @@ export class ValidationError extends Error {
 
 const C = (id: string, kind: 'income' | 'expense', color: string) => ({ id, nameKey: `cat.${id}`, kind, color });
 export const DEFAULT_CATEGORIES = [
-  C('groceries', 'expense', '#10B981'), C('dining', 'expense', '#F59E0B'), C('transport', 'expense', '#3B82F6'),
+  C('housing', 'expense', '#6366F1'), C('groceries', 'expense', '#10B981'), C('dining', 'expense', '#F59E0B'), C('transport', 'expense', '#3B82F6'),
   C('home', 'expense', '#8B5CF6'), C('health', 'expense', '#EC4899'), C('leisure', 'expense', '#14B8A6'),
   C('shopping', 'expense', '#F97316'), C('other', 'expense', '#64748B'),
   C('salary', 'income', '#22C55E'), C('otherIncome', 'income', '#84CC16'),
 ];
+/** Default categories introduced after the first release (see init). */
+const ADDED_LATER = ['housing'];
 export const DEFAULT_ACCOUNTS = [
   { id: 'checking', nameKey: 'acc.checking', type: 'checking' as const },
   { id: 'cash', nameKey: 'acc.cash', type: 'cash' as const },
@@ -217,8 +219,15 @@ export function createStore(backend: Backend, baseCurrency = 'ILS') {
 
     /** Creates the built-in categories and accounts on first run. Safe to call every start. */
     async init() {
-      if ((await backend.all('categories')).length === 0) {
+      const cats = await backend.all<{ id: string }>('categories');
+      if (cats.length === 0) {
         await backend.put('categories', DEFAULT_CATEGORIES.map((c) => ({ ...c, ...meta() })));
+      } else {
+        // Built-in categories added in later versions reach existing users once. A row that exists
+        // at all (even deleted) means the user already had it, so a deletion is never undone.
+        const have = new Set(cats.map((c) => c.id));
+        const missing = DEFAULT_CATEGORIES.filter((c) => ADDED_LATER.includes(c.id) && !have.has(c.id));
+        if (missing.length) await backend.put('categories', missing.map((c) => ({ ...c, ...meta() })));
       }
       if ((await backend.all('accounts')).length === 0) {
         await backend.put('accounts', DEFAULT_ACCOUNTS.map((a) => ({ ...a, currency: baseCurrency, openingBalanceMinor: 0, ...meta() })));

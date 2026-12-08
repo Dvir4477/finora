@@ -13,6 +13,7 @@ import { todayLocal } from '../../lib/today.ts';
 import { useBalances } from '../accounts/Accounts.tsx';
 import { useMonthSpend } from '../budget/Budget.tsx';
 import { CashflowChart, monthlySeries, type MonthPoint } from './CashflowChart.tsx';
+import { RecentTransactions, WhereMoneyWent } from './WhereMoneyWent.tsx';
 import { AnimatedNumber, Rise, Skeleton, Sparkline } from '../../ui/motion.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 
@@ -29,9 +30,12 @@ export function Dashboard() {
           <a href="#/transactions" className="font-semibold text-accent underline">{t('dash.goTx')}</a>
         </Rise>
         <DemoHero />
-        <Kpis txs={demoTransactions} series={demoSeries} month="2026-12-01" />
+        <Kpis txs={demoTransactions} series={demoSeries} month="2026-12-01" asOf={DEMO_TODAY} />
+        <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+          <Rise index={6}><WhereMoneyWent txs={demoTransactions} month="2026-12-01" /></Rise>
+          <Rise index={7}><DemoUpcoming /></Rise>
+        </div>
         <CashflowChart series={demoSeries} />
-        <Rise index={6}><DemoUpcoming /></Rise>
         <p className="text-xs text-muted">{t('footer.demo')}</p>
       </div>
     );
@@ -52,11 +56,15 @@ function RealDashboard() {
       <BackupReminder />
       <RealHero />
       <h2 className="rise text-sm font-semibold text-muted" style={{ '--i': 1 } as CSSProperties}>{t('dash.thisMonth', { month: monthName })}</h2>
-      <Kpis txs={transactions} series={series} month={from} />
+      <Kpis txs={transactions} series={series} month={from} asOf={today} />
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+        <Rise index={6}><WhereMoneyWent txs={transactions} month={from} /></Rise>
+        <Rise index={7}><BudgetSnapshot /></Rise>
+      </div>
       <CashflowChart series={series} />
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
-        <Rise index={6}><Upcoming /></Rise>
-        <Rise index={7}><BudgetSnapshot /></Rise>
+        <Rise index={8}><Upcoming /></Rise>
+        <Rise index={9}><RecentTransactions txs={transactions} /></Rise>
       </div>
     </div>
   );
@@ -166,11 +174,15 @@ function DemoHero() {
 }
 
 /** Three money KPIs for the month with the change from last month and an 8-month sparkline, plus the savings rate. */
-function Kpis({ txs, series, month }: { txs: readonly Transaction[]; series: MonthPoint[]; month: string }) {
+function Kpis({ txs, series, month, asOf }: { txs: readonly Transaction[]; series: MonthPoint[]; month: string; asOf: string }) {
   const { t, money } = useSettings();
   const to = addDays(addMonths(month, 1), -1);
   const cur = periodTotals(txs, { from: month, to, baseCurrency: 'ILS' });
-  const prev = periodTotals(txs, { from: addMonths(month, -1), to: addDays(month, -1), baseCurrency: 'ILS' });
+  // Fair comparison: this month so far against last month up to the same day (not a whole month).
+  const prevFrom = addMonths(month, -1);
+  const prevEnd = addDays(month, -1);
+  const sameDay = addMonths(asOf, -1);
+  let prev = periodTotals(txs, { from: prevFrom, to: sameDay < prevEnd ? sameDay : prevEnd, baseCurrency: 'ILS' });
   const rate = savingsRate(cur);
   const hist = series.filter((p) => p.month <= 0).slice(-8);
   const change = (a: number, b: number) => (b === 0 ? null : (a - b) / Math.abs(b));
@@ -180,20 +192,20 @@ function Kpis({ txs, series, month }: { txs: readonly Transaction[]; series: Mon
     { key: 'kpi.net', value: cur.netMinor, chg: change(cur.netMinor, prev.netMinor), good: 1, spark: hist.map((p) => p.incomeMinor - p.expenseMinor), color: 'var(--info)' },
   ];
   return (
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {kpis.map((k, i) => (
-        <Rise key={k.key} index={i + 2} className="card card-hover flex flex-col gap-1 p-5">
+        <Rise key={k.key} index={i + 2} className="card card-hover flex min-w-0 flex-col gap-1 p-4 sm:p-5">
           <p className="text-sm text-muted">{t(k.key)}</p>
-          <AnimatedNumber value={k.value} format={money} className="num text-2xl font-bold" />
+          <AnimatedNumber value={k.value} format={money} className="num truncate text-lg font-bold sm:text-2xl" />
           <Change chg={k.chg} good={k.good} />
           <div className="mt-2"><Sparkline values={k.spark} color={k.color} /></div>
         </Rise>
       ))}
-      <Rise index={5} className="card card-hover flex flex-col gap-1 p-5">
+      <Rise index={5} className="card card-hover flex min-w-0 flex-col gap-1 p-4 sm:p-5">
         <p className="text-sm text-muted">{t('kpi.savingsRate')}</p>
         {rate === null ? <p className="text-sm text-muted">{t('kpi.noIncome')}</p> : (
           <>
-            <AnimatedNumber value={Math.round(rate * 100)} format={(v) => `${v}%`} className="num text-2xl font-bold" />
+            <AnimatedNumber value={Math.round(rate * 100)} format={(v) => `${v}%`} className="num text-lg font-bold sm:text-2xl" />
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-track">
               <div className={`fill h-2 rounded-full ${rate < 0 ? 'bg-neg' : 'bg-accent'}`} style={{ width: `${Math.max(0, Math.min(100, rate * 100))}%` }} />
             </div>

@@ -257,7 +257,7 @@
   "chart.sub": "12 חודשים אחרונים, ותחזית מחיובים ידועים",
   "chart.forecast": "תחזית",
   "kpi.noPrev": "אין נתונים מהחודש הקודם",
-  "kpi.vsLastMonth": "לעומת החודש הקודם",
+  "kpi.vsLastMonth": "מול אותו זמן בחודש שעבר",
   "hero.monthProgress": "יום {day} מתוך {days} בחודש",
   "up.title": "בקרוב",
   "up.sub": "חיובים והכנסות ב-14 הימים הקרובים",
@@ -517,5 +517,18 @@
   "fb.privacy": "נשלחים הדירוג, הטקסט, שם המסך והגרסה — בלי שום נתון כספי.",
   "fb.thanks": "תודה! קיבלנו.",
   "fb.average": "ממוצע:",
-  "fb.none": "עוד אין משובים."
+  "fb.none": "עוד אין משובים.",
+  "top.greeting.morning": "בוקר טוב",
+  "top.greeting.noon": "צהריים טובים",
+  "top.greeting.evening": "ערב טוב",
+  "top.greeting.night": "לילה טוב",
+  "where.title": "לאן הלך הכסף",
+  "where.sub": "הוצאות החודש לפי קטגוריה",
+  "where.total": "סה״כ הוצאות",
+  "where.other": "אחר",
+  "where.uncategorized": "ללא קטגוריה",
+  "where.empty": "עוד אין הוצאות החודש.",
+  "recent.title": "תנועות אחרונות",
+  "recent.transfer": "העברה",
+  "cat.housing": "דיור ושכירות"
 }

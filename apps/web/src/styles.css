@@ -63,6 +63,8 @@ select.input { padding-inline-end: 28px; }
 .bar { transform-origin: bottom; animation: grow-y .7s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 30ms); }
 .fill { transform-origin: left; animation: grow-x .8s var(--ease-out) both; animation-delay: .15s; }
 [dir="rtl"] .fill { transform-origin: right; }
+.fade-in { animation: fade-in .6s var(--ease-out) both; animation-delay: .15s; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .draw { stroke-dasharray: 1; animation: draw 1s var(--ease-out) both; animation-delay: .2s; }
 
 /* Cards lift a little under the pointer. */

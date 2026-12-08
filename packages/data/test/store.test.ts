@@ -15,13 +15,26 @@ test('init seeds categories and accounts once', async () => {
   const store = createStore(backend);
   await store.init();
   await store.init();
-  assert.equal((await store.categories()).length, 10);
+  assert.equal((await store.categories()).length, 11);
   assert.equal((await store.accounts()).length, 2);
+});
+
+test('existing users get categories added later, but a deleted one is not brought back', async () => {
+  const backend = memoryBackend();
+  const store = createStore(backend);
+  await store.init();
+  // Simulate a user from before "housing" existed.
+  await backend.replaceAll('categories', (await backend.all<{ id: string }>('categories')).filter((c) => c.id !== 'housing'));
+  await store.init();
+  assert.ok((await store.categories()).some((c) => c.id === 'housing'));
+  await store.deleteCategory('housing');
+  await store.init();
+  assert.equal((await store.categories()).some((c) => c.id === 'housing'), false);
 });
 
 test('categories and accounts keep the planned order, whatever order storage returns', async () => {
   const store = await fresh();
-  assert.deepEqual((await store.categories()).map((c) => c.id).slice(0, 3), ['groceries', 'dining', 'transport']);
+  assert.deepEqual((await store.categories()).map((c) => c.id).slice(0, 3), ['housing', 'groceries', 'dining']);
   assert.deepEqual((await store.accounts()).map((a) => a.id), ['checking', 'cash']);
 });
 

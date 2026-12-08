@@ -255,7 +255,7 @@
   "chart.sub": "Last 12 months, and a forecast from known charges",
   "chart.forecast": "Forecast",
   "kpi.noPrev": "No data for last month",
-  "kpi.vsLastMonth": "vs. last month",
+  "kpi.vsLastMonth": "vs. same point last month",
   "hero.monthProgress": "Day {day} of {days} this month",
   "up.title": "Coming up",
   "up.sub": "Charges and income in the next 14 days",
@@ -515,5 +515,18 @@
   "fb.privacy": "We send the rating, your text, the screen name and version — no financial data.",
   "fb.thanks": "Thank you! Got it.",
   "fb.average": "Average:",
-  "fb.none": "No feedback yet."
+  "fb.none": "No feedback yet.",
+  "top.greeting.morning": "Good morning",
+  "top.greeting.noon": "Good afternoon",
+  "top.greeting.evening": "Good evening",
+  "top.greeting.night": "Good night",
+  "where.title": "Where the money went",
+  "where.sub": "This month’s spending by category",
+  "where.total": "Total spent",
+  "where.other": "Other",
+  "where.uncategorized": "Uncategorized",
+  "where.empty": "No spending this month yet.",
+  "recent.title": "Recent transactions",
+  "recent.transfer": "Transfer",
+  "cat.housing": "Housing & rent"
 }

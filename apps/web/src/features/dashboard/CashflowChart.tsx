@@ -72,7 +72,7 @@ export function CashflowChart({ series }: { series: MonthPoint[] }) {
             return (
               <div key={p.month} role="listitem" tabIndex={0} aria-label={summary}
                 onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(i)} onBlur={() => setActive(null)}
-                className={`flex h-full flex-1 items-end justify-center gap-[3px] rounded-md outline-none transition-colors ${active === i ? 'bg-track' : ''}`}>
+                className={`flex h-full flex-1 items-end justify-center gap-[3px] rounded-md outline-none transition-colors ${active === i ? 'bg-track' : ''} ${i < series.length - 6 ? 'max-sm:hidden' : ''}`}>
                 <div className="bar w-[38%] max-w-4 rounded-t-[4px]" style={style(p.incomeMinor, 'var(--inc)')} />
                 <div className="bar w-[38%] max-w-4 rounded-t-[4px]" style={style(p.expenseMinor, 'var(--exp)')} />
               </div>
@@ -80,8 +80,8 @@ export function CashflowChart({ series }: { series: MonthPoint[] }) {
           })}
         </div>
         <div dir="ltr" className="mt-2 flex gap-1.5 ps-8 sm:gap-2" aria-hidden="true">
-          {series.map((p) => (
-            <div key={p.month} className={`flex-1 truncate text-center text-[10px] sm:text-[11px] ${p.month === 0 ? 'font-bold text-fg' : 'text-muted'}`}>{label(p.month)}</div>
+          {series.map((p, i) => (
+            <div key={p.month} className={`flex-1 truncate text-center text-[10px] sm:text-[11px] ${p.month === 0 ? 'font-bold text-fg' : 'text-muted'} ${i < series.length - 6 ? 'max-sm:hidden' : ''}`}>{label(p.month)}</div>
           ))}
         </div>
 
