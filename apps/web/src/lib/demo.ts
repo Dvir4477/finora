@@ -12,7 +12,7 @@ export const demoBalances = { balanceMinor: 1_245_000, dueMinor: 617_000, planne
 const base = { currency: 'ILS', accountId: 'checking', status: 'confirmed' as const };
 export const demoTransactions: Transaction[] = [
   { ...base, id: 'd1', type: 'income', amountMinor: 1_860_000, txDate: '2026-12-01', chargeDate: '2026-12-01', categoryId: 'salary' },
-  { ...base, id: 'd2', type: 'expense', amountMinor: -336_500, txDate: '2026-12-01', chargeDate: '2026-12-01', categoryId: 'housing', description: 'שכר דירה' },
+  { ...base, id: 'd2', type: 'expense', amountMinor: -336_500, txDate: '2026-12-01', chargeDate: '2026-12-01', categoryId: 'housing' },
   { ...base, id: 'd3', type: 'expense', amountMinor: -185_000, txDate: '2026-12-02', chargeDate: '2026-12-02', categoryId: 'home' },
   { ...base, id: 'd4', type: 'expense', amountMinor: -52_000, txDate: '2026-12-03', chargeDate: '2026-12-03', categoryId: 'groceries' },
   { ...base, id: 'd5', type: 'expense', amountMinor: -41_000, txDate: '2026-12-04', chargeDate: '2026-12-04', categoryId: 'dining' },
@@ -21,7 +21,7 @@ export const demoTransactions: Transaction[] = [
   { ...base, id: 'd8', type: 'transfer', amountMinor: 200_000, txDate: '2026-12-05', chargeDate: '2026-12-05', transferGroupId: 'g1', accountId: 'savings' },
   // The same first days of last month, so "vs. same point last month" compares like with like.
   { ...base, id: 'p1', type: 'income', amountMinor: 1_860_000, txDate: '2026-11-01', chargeDate: '2026-11-01', categoryId: 'salary' },
-  { ...base, id: 'p2', type: 'expense', amountMinor: -336_500, txDate: '2026-11-01', chargeDate: '2026-11-01', categoryId: 'housing', description: 'שכר דירה' },
+  { ...base, id: 'p2', type: 'expense', amountMinor: -336_500, txDate: '2026-11-01', chargeDate: '2026-11-01', categoryId: 'housing' },
   { ...base, id: 'p3', type: 'expense', amountMinor: -172_000, txDate: '2026-11-02', chargeDate: '2026-11-02', categoryId: 'home' },
   { ...base, id: 'p4', type: 'expense', amountMinor: -61_500, txDate: '2026-11-03', chargeDate: '2026-11-03', categoryId: 'groceries' },
   { ...base, id: 'p5', type: 'expense', amountMinor: -58_000, txDate: '2026-11-05', chargeDate: '2026-11-05', categoryId: 'dining' },

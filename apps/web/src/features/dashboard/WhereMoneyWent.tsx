@@ -88,7 +88,7 @@ export function WhereMoneyWent({ txs, month }: { txs: readonly Transaction[]; mo
 }
 
 /** The five most recent transactions (not planned, no adjustments). */
-export function RecentTransactions({ txs }: { txs: readonly Transaction[] }) {
+export function RecentTransactions({ txs }: { txs: readonly (Transaction & { description?: string })[] }) {
   const { t, money, lang } = useSettings();
   const { categories } = useData();
   const items = [...txs].filter((x) => x.type !== 'adjustment' && (x as { status?: string }).status !== 'planned' && !(x.type === 'transfer' && x.amountMinor > 0))
